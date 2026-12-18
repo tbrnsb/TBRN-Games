@@ -144,6 +144,11 @@ async function main() {
     await check("lobby media and motion files are served locally", async () => {
       for (const [path, mime] of [
         ["/assets/covers/quiz.webp", "image/webp"],
+        ["/assets/covers/small/quiz.webp", "image/webp"],
+        ["/assets/moments/counter-rolls/moment.css", "text/css"],
+        ["/assets/moments/counter-rolls/moment.js", "application/javascript"],
+        ["/assets/moments/moments.js", "application/javascript"],
+        ["/assets/moments/lib.js", "application/javascript"],
         ["/assets/mascot/wave.png", "image/png"],
         ["/assets/mascot/timeline.json", "application/json"],
         ["/assets/arcade.css", "text/css"],

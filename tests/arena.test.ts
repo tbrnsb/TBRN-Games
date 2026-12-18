@@ -125,6 +125,26 @@ function leaveReveal(instance: ReturnType<typeof arena.onStart>): void {
 }
 
 describe("slingshot arena fundamentals", () => {
+  void test("a missed shot passes with fresh aim and preserves the round clock", () => {
+    const { instance, state, players } = start(2);
+    const shoot = (input: unknown) => arena.onInput(instance, players[0].id, input);
+    shoot({ pad: { x: 1, y: 0 } });
+    shoot({ slider: { value: 0.95 } });
+    shoot({ pad: { x: "0", y: 1 } });
+    shoot({ slider: { value: NaN } });
+    assert.deepStrictEqual([state.aimX, state.aimY, state.power], [1, 0, 0.95]);
+    for (let i = 0; i < 10; i++) arena.onTick(instance, 2000);
+    assert.strictEqual(state.phase, "aiming");
+    assert.strictEqual(state.turn, 1);
+    assert.strictEqual(state.timerMs, 40_000);
+    assert.strictEqual((arena.screenState(instance) as { shotMs: number }).shotMs, 20_000);
+    assert.strictEqual((arena.controllerState(instance, players[1].id) as { timeLeft: number }).timeLeft, 20_000);
+    assert.strictEqual(state.power, 0.5);
+    assert.ok(Math.abs(state.aimX) < 1e-9 && state.aimY < 0);
+    shoot({ action: "action" });
+    assert.strictEqual(state.phase, "aiming", "the previous seat cannot shoot on the new turn");
+  });
+
   test("impulse follows direction and scales with power", () => {
     const low = impulseFor(0, 1, 0);
     const high = impulseFor(0, 1, 1);

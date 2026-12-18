@@ -156,6 +156,16 @@ describe("mostlikely", () => {
     }
   });
 
+  void test("a malformed ballot cannot replace a recorded choice", () => {
+    const { inst, players } = startGame(3);
+    const voter = players[0];
+    mostlikelyPlugin.onInput(inst, voter.id, { choice: "1" });
+    for (const choice of ["2x", "2.5", " 2", "3", "", -1, 2, null]) {
+      mostlikelyPlugin.onInput(inst, voter.id, { choice });
+      assert.strictEqual(controllerOf(inst, voter).options.find(option => option.selected)?.id, "1");
+    }
+  });
+
   test("playthrough at three players: eight rounds, no crash and a final winner", () => {
     const { players, inst } = startGame(3);
     assert.strictEqual(inst.state.prompts.length, 8, "standalone runs eight rounds");
@@ -176,6 +186,8 @@ describe("mostlikely", () => {
     assert.strictEqual(inst.state.phase, "finished");
     const final = screenOf(inst);
     assert.strictEqual(final.finished, true);
+    assert.strictEqual(final.currentPrompt, final.totalPrompts);
+    assert.strictEqual(final.prompt, inst.state.prompts.at(-1));
     assert.ok(final.winner && final.winner.name.length > 0, "the finished game names a winner");
   });
 

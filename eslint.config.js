@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["node_modules/", "dist/", "*.config.*", "eslint.config.js", "shared/constants.js", "scripts/", "test/", "client/assets/pixi/", "client/assets/fonts/", "anime-playground/", "visual_audit_tbrngames/"],
+    ignores: ["node_modules/", "dist/", "*.config.*", "eslint.config.js", "shared/constants.js", "scripts/", "test/", "client/assets/pixi/", "client/assets/moments/", "client/assets/fonts/", "anime-playground/", "visual_audit_tbrngames/"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -2,7 +2,7 @@ subject_count: 1
 subjects:
   - identity: Coral crab in black ink with white eyes, two pincers and a smiling mouth
 style: Bold graphic covers with simple, hand-drawn shapes
-motion_intent: Raise the claws and smile when someone joins or sends a reaction
+motion_intent: Raise the claws and smile when the TV lobby first connects, someone joins or a reaction arrives
 background_owner: page
 driver: state
 input_semantics: event

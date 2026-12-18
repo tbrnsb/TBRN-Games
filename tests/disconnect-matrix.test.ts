@@ -46,6 +46,7 @@ interface Phone {
   room: any;
   game: any;
   frames: number;
+  canvasStrokes?: unknown[];
   seen: Set<string>;
 }
 
@@ -153,6 +154,9 @@ function joinPhone(
       if (msg.type === "roomState") phone.room = msg.payload;
       if (msg.type === "gameState") {
         phone.game = msg.payload;
+        // Only edits and the first frame on a fresh connection carry ink.
+        const strokes = phone.game?.controller?.canvas?.strokes;
+        if (Array.isArray(strokes)) phone.canvasStrokes = strokes;
         phone.frames += 1;
         const phase = msg.payload?.screen?.phase;
         if (typeof phase === "string") phone.seen.add(phase);
@@ -713,13 +717,14 @@ describe("disconnect matrix: drop and rejoin during every phase", () => {
         const artistIndex = t.phones.findIndex((p) => p.game?.controller?.mode === "canvas");
         assert.notStrictEqual(artistIndex, -1, "[drawful/drawing] one phone holds the canvas at the start");
         const artist = t.phones[artistIndex];
-        sendInput(artist, { stroke: { points: [[0.2, 0.2], [0.5, 0.5], [0.8, 0.4]], color: "#111111" } });
+        sendInput(artist, { stroke: { points: [[0.2, 0.2], [0.5, 0.5], [0.8, 0.4]], color: "#111111", width: 12 } });
         await waitFor(
           () => artist.game?.screen?.strokes?.length === 1,
           3000,
           "[drawful/drawing] the first stroke lands",
         );
         const preStrokes = artist.game.screen.strokes;
+        assert.strictEqual(preStrokes[0].width, 12);
         const prePrompt = artist.game.controller.canvas.prompt;
 
         const backArtist = await dropAndRejoin("drawful", "drawing", t.phones, artistIndex);
@@ -740,6 +745,8 @@ describe("disconnect matrix: drop and rejoin during every phase", () => {
           preStrokes,
           "[drawful/drawing] the strokes are intact after the rejoin",
         );
+        assert.deepStrictEqual(backArtist.canvasStrokes, preStrokes, "a fresh connection recovers the editable strokes");
+        assert.strictEqual(drawSurvivor.canvasStrokes, undefined, "non-artists have no private canvas");
         sendInput(backArtist, { stroke: { points: [[0.1, 0.1], [0.9, 0.9]], color: "#222222" } });
         await waitFor(
           () => backArtist.game?.screen?.strokes?.length === preStrokes.length + 1,
@@ -747,6 +754,12 @@ describe("disconnect matrix: drop and rejoin during every phase", () => {
           "[drawful/drawing] the rejoined artist can keep drawing",
         );
         assert.deepStrictEqual(backArtist.errors, [], "[drawful/drawing] no error from the post-rejoin stroke");
+        sendInput(backArtist, { action: "undo" });
+        await waitFor(() => backArtist.canvasStrokes?.length === 1, 3000, "the artist gets the undo snapshot");
+        assert.deepStrictEqual(backArtist.canvasStrokes, preStrokes, "undo retains the original ink and brush");
+        sendInput(backArtist, { action: "clear" });
+        await waitFor(() => backArtist.canvasStrokes?.length === 0, 3000, "the artist gets the empty canvas");
+        sendInput(backArtist, { stroke: preStrokes[0] });
         sendInput(backArtist, { action: "action" });
         await waitForPhaseEverywhere(t.phones, "bluffing", "drawful");
 

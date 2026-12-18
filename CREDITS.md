@@ -22,6 +22,13 @@ node scripts/build-covers.mjs
 node scripts/build-mascot.mjs
 ```
 
+## Catalog count
+
+The counter animation and loader in `client/assets/moments/` come from
+the provided Design Taste Frontend 2.5.1 starter assets. The copied
+modules are unchanged. No standalone license file accompanied those
+assets in the supplied skill directory.
+
 ## Fonts and previews
 
 The local Fontsource copies of Space Grotesk, Inter and Orbitron retain

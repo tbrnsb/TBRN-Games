@@ -1250,14 +1250,12 @@ export function createBoardLayout(): ControllerLayout {
         tile.classList.toggle("selected", !!t.selected);
         tile.disabled = v.disabled;
       });
-      const title = container.querySelector(".board-title");
-      if (title && v.title) title.textContent = v.title;
-      const hint = container.querySelector(".board-hint");
-      if (hint && v.hint) hint.textContent = v.hint;
     },
     signature(state) {
       const v = boardView(state);
       return JSON.stringify({
+        // A turn can add or remove the optional instructions entirely.
+        title: v.title, subtitle: v.subtitle, hint: v.hint,
         t: v.tiles.map((t) => `${t.id}|${t.label}|${t.image ?? ""}`),
         c: v.choices.map((c) => `${c.id}|${c.label}`),
         mode: v.mode,
@@ -1304,10 +1302,15 @@ export function createNumpadLayout(): ControllerLayout {
 
       const root = container.querySelector<HTMLElement>(".numpad")!;
       const display = container.querySelector<HTMLElement>(".numpad-value")!;
+      const submit = container.querySelector<HTMLButtonElement>(".numpad-submit")!;
+      // Allow partial amounts below the minimum while typing. The initial
+      // amount and presets are ready to submit or replace with a fresh number.
+      let replace = true;
       const setValue = (next: number): void => {
-        const clamped = Math.min(v.max, Math.max(v.min, Math.floor(next)));
+        const clamped = Math.min(v.max, Math.max(0, Math.floor(next)));
         root.dataset.value = String(clamped);
         display.textContent = String(clamped);
+        submit.disabled = v.disabled || clamped < v.min;
       };
       const current = (): number => Number(root.dataset.value ?? v.value);
 
@@ -1315,19 +1318,21 @@ export function createNumpadLayout(): ControllerLayout {
         key.addEventListener("click", () => {
           if (v.disabled) return;
           const k = key.dataset.key ?? "";
-          if (k === "C") setValue(v.min);
+          if (k === "C") setValue(0);
           else if (k === "<") setValue(Math.floor(current() / 10));
-          else setValue(current() * 10 + Number(k));
+          else setValue((replace ? 0 : current() * 10) + Number(k));
+          replace = false;
         });
       });
       container.querySelectorAll<HTMLButtonElement>(".numpad-preset").forEach((preset) => {
         preset.addEventListener("click", () => {
           if (v.disabled) return;
           setValue(Number(preset.dataset.preset ?? v.min));
+          replace = true;
         });
       });
-      container.querySelector(".numpad-submit")?.addEventListener("click", () => {
-        if (!v.disabled) onInput({ amount: current() });
+      submit.addEventListener("click", () => {
+        if (!submit.disabled) onInput({ amount: current() });
       });
     },
     update(_container, _state) {},
@@ -1506,6 +1511,7 @@ function chatView(state: unknown): {
   contacts: Array<{ id: string; name: string }>;
   thread: Array<{ from: string; text: string }>;
   remaining: number;
+  lolMessageId?: string | null;
   disabled: boolean;
   placeholder: string;
 } {
@@ -1520,6 +1526,7 @@ function chatView(state: unknown): {
     contacts,
     thread,
     remaining: typeof c.remaining === "number" ? c.remaining : -1,
+    lolMessageId: c.lolMessageId === null || typeof c.lolMessageId === "string" ? c.lolMessageId : undefined,
     disabled: c.disabled === true,
     placeholder: typeof c.placeholder === "string" ? c.placeholder : "Message…",
   };
@@ -1531,28 +1538,31 @@ export function createChatLayout(): ControllerLayout {
     render(container, state, onInput) {
       const v = chatView(state);
       const first = v.contacts[0];
+      const locked = v.disabled || !first || v.remaining === 0;
       container.innerHTML = `
         <div class="chat" data-to="${escapeHtml(first?.id ?? "")}">
           <div class="chat-contacts">
             ${v.contacts.map((c, i) => `<button class="chat-contact ${i === 0 ? "active" : ""}" data-id="${escapeHtml(c.id)}" ${v.disabled ? "disabled" : ""}>${escapeHtml(c.name)}</button>`).join("")}
           </div>
           <div class="chat-thread"></div>
+          <button class="action-btn chat-lol" hidden disabled>LOL · Last message</button>
           <div class="chat-compose">
-            <input class="chat-input" type="text" maxlength="180" placeholder="${escapeHtml(v.placeholder)}" ${v.disabled ? "disabled" : ""} />
-            <button class="action-btn primary chat-send" ${v.disabled ? "disabled" : ""}>Send</button>
+            <input class="chat-input" type="text" maxlength="180" aria-label="Message" placeholder="${escapeHtml(v.placeholder)}" ${locked ? "disabled" : ""} />
+            <button class="action-btn primary chat-send" ${locked ? "disabled" : ""}>Send</button>
           </div>
           ${v.remaining >= 0 ? `<div class="chat-remaining">${v.remaining} messages left</div>` : ""}
         </div>`;
 
       const root = container.querySelector<HTMLElement>(".chat")!;
-      const threadEl = container.querySelector<HTMLElement>(".chat-thread")!;
       const input = container.querySelector<HTMLInputElement>(".chat-input")!;
-
-      const paintThread = (messages: Array<{ from: string; text: string }>): void => {
-        threadEl.innerHTML = messages.map((m) => `<div class="chat-msg"><b>${escapeHtml(m.from)}</b> ${escapeHtml(m.text)}</div>`).join("");
-        threadEl.scrollTop = threadEl.scrollHeight;
-      };
-      paintThread(v.thread);
+      this.update(container, state);
+      const lol = container.querySelector<HTMLButtonElement>(".chat-lol")!;
+      lol.addEventListener("click", () => {
+        const { messageId } = lol.dataset;
+        if (!messageId || lol.disabled || lol.hidden) return;
+        lol.disabled = true;
+        onInput({ action: "lol", messageId });
+      });
 
       container.querySelectorAll<HTMLButtonElement>(".chat-contact").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1564,12 +1574,14 @@ export function createChatLayout(): ControllerLayout {
       const sendMessage = (): void => {
         const text = input.value.trim();
         const to = root.dataset.to ?? "";
-        if (!text || !to || v.disabled) return;
+        if (!text || !to || input.disabled) return;
         onInput({ chat: { to, text } });
         input.value = "";
       };
       container.querySelector(".chat-send")?.addEventListener("click", sendMessage);
-      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendMessage(); } });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); sendMessage(); }
+      });
     },
     update(container, state) {
       const v = chatView(state);
@@ -1578,12 +1590,23 @@ export function createChatLayout(): ControllerLayout {
         threadEl.innerHTML = v.thread.map((m) => `<div class="chat-msg"><b>${escapeHtml(m.from)}</b> ${escapeHtml(m.text)}</div>`).join("");
         threadEl.scrollTop = threadEl.scrollHeight;
       }
+      const lol = container.querySelector<HTMLButtonElement>(".chat-lol")!;
+      lol.dataset.messageId = v.lolMessageId ?? "";
+      lol.hidden = v.lolMessageId === undefined;
+      lol.disabled = v.disabled || !v.lolMessageId;
+      container.querySelectorAll<HTMLButtonElement>(".chat-contact").forEach(contact => {
+        contact.disabled = v.disabled;
+      });
       const remaining = container.querySelector(".chat-remaining");
       if (remaining && v.remaining >= 0) remaining.textContent = `${v.remaining} messages left`;
+      container.querySelectorAll<HTMLInputElement | HTMLButtonElement>(".chat-input, .chat-send").forEach(el => {
+        el.disabled = v.disabled || !v.contacts.length || v.remaining === 0;
+      });
     },
     signature(state) {
       const v = chatView(state);
-      return JSON.stringify({ c: v.contacts.map((x) => `${x.id}|${x.name}`), d: v.disabled, r: v.remaining });
+      // Preserve the chosen recipient and draft when a message spends quota.
+      return JSON.stringify([v.contacts, v.placeholder, v.remaining >= 0]);
     },
   };
 }

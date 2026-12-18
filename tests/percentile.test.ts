@@ -202,6 +202,21 @@ describe("percentile scoring", () => {
 });
 
 describe("percentile rounds and range", () => {
+  void test("the guesser can confirm the displayed midpoint without dragging", () => {
+    const { inst, list } = start(3);
+    const seat = stateOf(inst).guesser;
+    const phone = plugin.controllerState(inst, list[seat].id) as { prompt: string; slider: { value: number } };
+    assert.strictEqual(phone.prompt, screenOf(inst).question);
+    assert.strictEqual(phone.slider.value, 0.5);
+    plugin.onInput(inst, list[seat].id, { action: "action" });
+    assert.strictEqual(screenOf(inst).phase, "betting");
+    assert.strictEqual(screenOf(inst).guess, null);
+    for (const [index, player] of list.entries()) {
+      if (index !== seat) plugin.onInput(inst, player.id, { choice: "higher" });
+    }
+    assert.strictEqual(screenOf(inst).reveal?.guess, 50);
+  });
+
   test("standalone is five, the everyone-guesses setting is N, and the Rumble is four", () => {
     for (let count = 2; count <= 8; count++) {
       assert.strictEqual(percentileRounds(count), 5, `${count}: standalone default`);

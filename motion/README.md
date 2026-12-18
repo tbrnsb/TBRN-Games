@@ -1,7 +1,8 @@
 # Lobby greeting
 
-The host crab cheers when someone joins or sends a reaction. The phone crab
-reacts when a join succeeds. The same segment plays once on either screen.
+The host crab cheers once on the first connected lobby view, then when
+someone joins or sends a reaction. The phone crab cheers on a successful
+join. The same segment plays once on either screen.
 Rapid arrivals during playback share one greeting. The static crab remains
 visible while the sprite loads, if loading fails, and under reduced motion.
 

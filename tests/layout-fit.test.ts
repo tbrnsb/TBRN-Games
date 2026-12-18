@@ -1864,7 +1864,7 @@ const TAP_ROWS: TapRow[] = [
     note: "poker cards are clickable when the action bar is hidden",
   },
   {
-    covers: ["action-btn"],
+    covers: ["action-btn", "chat-lol"],
     selector: ".action-btn",
     types: ["card-hand", "dual-slider", "numpad", "canvas", "chat", "rank"],
     kind: "size",

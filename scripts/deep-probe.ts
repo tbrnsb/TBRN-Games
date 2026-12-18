@@ -250,9 +250,11 @@ function driver(gameId: string, cs: any, playerId: string): unknown {
             : { action: "action" };
       }
       if (cs.mode === "chat") {
-        const contacts = ((cs.chat as { contacts?: Array<{ id: string }> } | undefined)?.contacts ?? []);
+        const chat = cs.chat as { contacts?: Array<{ id: string }>; lolMessageId?: string | null } | undefined;
+        if (chat?.lolMessageId) return { action: "lol", messageId: chat.lolMessageId };
+        const contacts = chat?.contacts ?? [];
         if (contacts.length) return { chat: { to: contacts[0].id, text: "hello there" } };
-        return { action: "lol" };
+        return null;
       }
       if (cs.mode === "rank") {
         const items = ((cs.rank as { items?: Array<{ id: string }> } | undefined)?.items ?? []);

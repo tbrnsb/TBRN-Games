@@ -1,4 +1,4 @@
-# TBRN Games update · 18 December 2026
+# TBRN Games updates
 
 [View the lobby](PREVIEW.webp) · [Join screen](CONTROLLER.webp) · [Host phone](REMOTE.webp) · [Artwork credits](CREDITS.md)
 
@@ -7,7 +7,92 @@ then `npm start` and open [the host screen](http://localhost:3000). Connect
 phones to the same Wi-Fi or hotspot and scan the QR on the live screen.
 The screenshot uses a sample address.
 
-## Handheld controls and live TV games
+## 19 December · Lobby and controller fixes
+
+[TV lobby](PREVIEW.webp) · [Small-screen lobby](MOBILE.webp) · [Gamepads](GAMEPADS.webp)
+
+The TV now shows a page of complete game covers. At 1440 × 900 there are
+eight games per page. The invite stays above the shelf alongside the game
+picker. On a phone the invite goes first, followed by the search controls
+and two columns of covers. The host phone's **Choose a game** panel keeps
+its continuous list.
+
+- Use the page buttons or focus a cover and press Page Up or Page Down.
+  Arrow keys move across page boundaries. Home and End reach the first and
+  last matching games. Filters restart at page one, and resizing preserves
+  the focused game, even when a preview is open and players join. The first
+  Tab offers a shortcut directly to search.
+- Board instructions now change with the turn. The keypad accepts the
+  first digits of a number below its minimum and checks the amount on
+  confirmation. Chat preserves a draft and its recipient as the quota changes.
+- In the retired Blind Date Chat game, private replies reach the selected
+  candidate. Shuffled aliases persist through voting, and the first round
+  assigns personas. Each LOL targets the message the Dater saw. A new message arriving
+  during a tap cannot redirect points. Repeated taps cannot score twice.
+  The game remains outside the enabled catalog.
+- The crab greets the room once on connection. The twelve animation frames
+  have transparent edges so adjacent claws stay out of view. An invalid
+  timeline or missing image leaves a still crab. Reduced motion skips the
+  greeting. Reactions stay visible over pause and interlude screens.
+  The game counter settles on the catalog total after its entrance.
+
+### Design critique and resolution
+
+**GATE: PASS** with zero open failures and zero waivers. The original
+33 findings fell into seven groups. The final layout was reviewed in
+Chromium and the design checker ran at 1440 and 390 pixels, with its
+additional narrow check at 320 pixels.
+
+| Original findings | Count | Resolution |
+| --- | ---: | --- |
+| Room code hierarchy | 2 | The page title leads. The room code stays prominent inside the invite. |
+| First screen | 7 | The lobby fits around the header, with one main heading and a short counter entrance. |
+| Container edges | 7 | The toolbar and library share margins. Reactions and notices overlay the game without taking up a row. |
+| Left alignment | 4 | The title, fields, roster and first cover start on the same edge. |
+| Row alignment | 4 | Pages contain whole rows. Hosts can reach the rest of the shelf with labeled controls. |
+| Filter alignment | 1 | Category and search have visible labels above the fields. |
+| Deferred covers | 8 | Each page loads its own images. The browser check decodes all 22 across the full sequence. |
+
+The strongest feature is the illustrated shelf. The lighter ticket draws
+guests to the QR code while the host can still see the library. Search and
+primary actions have at least 44-pixel hit areas. The checker recorded eight
+advisories about selected tabs, action wording, cover palette, spacing near
+Royal Rumble, text density, the QR image's limited colors, sharing metadata
+and a small difference between mobile control edges. The local room uses
+a scannable black-and-white code and keeps all invite data on the local network.
+
+### Verification
+
+- The performance review had zero failures and five warnings. Local transfer
+  was 653 KiB at 1440 pixels and 599 KiB at 390 pixels. The checker flagged
+  the three font families and six font files at both sizes, plus the width
+  of the 12-frame sprite at desktop size. Each sprite cell is 96 × 80 for a
+  48 × 40 display at 2× density. Both runs had zero broken requests.
+
+- All 1,051 Node tests passed across 207 suites with no skips. They cover
+  the games, scoring, invalid inputs, reconnects,
+  room behavior and controller layout checks. New regressions include
+  Arena shot expiry, Tap Race finishes, Darts disconnects, default 50%
+  estimates, voting, private messages, ink recovery, undo and clear.
+- Four original parity failures came from changed controller defaults.
+  The deterministic driver now explicitly replays the same aim, power
+  and slider decisions on both versions. The expected score files are
+  unchanged. Separate tests cover the new defaults.
+- The all-games probe completed 176 runs over 37 games, including all
+  15 retired games, with zero issues. Smoke and TypeScript checks passed.
+  ESLint reported zero errors and 1,087 warnings. There is no build step.
+- Chromium launched all 22 enabled games with three live phone sessions,
+  opened and closed the game menus, then returned each room to the lobby.
+  One rerun closed its browser context during Drawful. The complete retry
+  passed with no page errors or failed HTTP responses. Six viewport checks
+  covered paging, every image and keyboard navigation.
+  The separate controller harness passed all 54 checks across 18 layouts at
+  three viewport sizes with simulated socket frames. See [the checks](README.md#develop)
+  and [Oil Motion QA](motion/qa/README.md).
+- Linux Chromium was used for local browser checks. Physical phones,
+  camera scanning, mobile Safari and Windows CI remain unverified.
+
+## 18 December · Handheld controls and live TV games
 
 [Phone controls](GAMEPADS.webp) · [TV gameplay](PLAY.webp) · [All 25 illustrations](COVERS.webp) · [Artwork source](scripts/build-covers.mjs)
 
@@ -62,48 +147,6 @@ The screenshot uses a sample address.
 - The server ignores old connections, spectators and attempts to play during
   a pause. A late host action cannot affect a replacement game. The host's
   automatic pause menu closes on resume and a manually opened menu stays open.
-
-### Checks for this redesign
-
-- TypeScript passed. ESLint reported 0 errors and 1,087 warnings.
-  The app has no separate build step. No new npm dependencies were added.
-- Captured opening phone and TV views for the 22 enabled games in Chromium.
-  Checked the library from 320 to 1440 pixels wide and reviewed six controls
-  on small phone screens. These captures do not cover every phase of play.
-- The Oil Motion budget check passed. See [motion notes](motion/qa/README.md).
-- The local performance check recorded zero failures and seven warnings
-  about CPU load, fonts and request count. The 390-pixel lobby transferred
-  579 KiB, down from 890 KiB before responsive covers. The 1440-pixel lobby
-  transferred 751 KiB, down from 891 KiB. Neither run had broken requests.
-- Automated gameplay tests and the full game probe were not rerun for
-  this redesign. Physical phone play, camera scanning and Windows CI remain
-  unverified. Earlier test results below apply only to the named commits.
-
-### Design review
-
-**GATE: OPEN 33 (rounds used up)**. No waivers. The design review covered
-the live gaming lobby. The QR ticket stays visible beside the shelf on TV
-so guests can join while the host chooses a game. Dark surfaces limit glare,
-cream highlights the invite and lime marks the main action. Space Grotesk
-and Inter keep labels short and readable. The crab reacts to room events.
-Instructions use short verbs that match the controls.
-
-| Open finding | Count | Where it applies |
-| --- | ---: | --- |
-| Room code size | 2 | At 1440 and 390 pixels the code is larger than the heading so guests can read it across the room. |
-| Opening screen | 7 | Three checks for the third row of covers, one each for the lobby height, headings, top bar and absence of a dedicated animation section. The game list scrolls under the toolbar. |
-| Container edges | 7 | The header, lobby, reaction overlay, two-column layout, game heading, invite heading and roster use their own alignment. |
-| Left alignment | 4 | The invite title and text are centered. The shelf and its heading align to the second column. |
-| Row alignment | 4 | The three-column shelf sits beside the invite. The lower edge clips part of the next three tiles until the player scrolls. |
-| Filter alignment | 1 | The mobile category label is inset into its field. |
-| Deferred images | 8 | The checker did not scroll the inner list to load later rows. A separate 390-pixel Chromium pass scrolled to the last game and confirmed all 22 covers loaded. |
-
-The checker also reported 13 warnings, including 42-pixel mobile search
-and action controls, a missing skip link, button styles, metadata and the
-short labels **Scan to join** and **Surprise me**. These labels describe the
-two lobby actions. Impeccable also flagged the existing fonts, compact
-spacing, decorative styles and image sources assigned at runtime. No
-third-party placeholders or external image services are required.
 
 ## Earlier update · Host from your phone
 

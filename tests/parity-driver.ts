@@ -364,6 +364,8 @@ function deriveStandings(players: readonly DriverPlayer[], scores: readonly numb
 // ---------------------------------------------------------------------------
 
 interface ControllerLike {
+  round?: number;
+  aim?: { x: number; y: number; power: number };
   mode?: unknown;
   phase?: unknown;
   options?: unknown;
@@ -390,7 +392,7 @@ function optionList(value: unknown): Array<{ id: string }> {
   );
 }
 
-function strategyFor(gameId: string, controller: ControllerLike, playerId: string): unknown {
+function strategyFor(gameId: string, controller: ControllerLike, playerId: string): Record<string, unknown> | null {
   const rnd = (n: number): number => Math.floor(driver() * Math.max(1, n));
 
   switch (gameId) {
@@ -614,6 +616,10 @@ export async function runGame(root: string, gameId: string, players: number): Pr
     lastSnapshot = [...scores];
   };
 
+  // Replay the same player decisions on both trees, even when a default
+  // control position changes. Neither adapter draws any extra random values.
+  let estimateRound: number | undefined;
+  let shot: { round: number; x: number; y: number; power: number } | undefined;
   for (; ticks < budget; ticks++) {
     // Darts' round counter advances inside the throw that ends a turn, so the
     // post-input snapshot below must use the round the tick STARTED in.
@@ -638,7 +644,7 @@ export async function runGame(root: string, gameId: string, players: number): Pr
       } catch (error) {
         return failure(gameId, players, seed, ticks, lastPhase, `controllerState threw: ${(error as Error).message}`);
       }
-      let input: unknown = null;
+      let input: Record<string, unknown> | null = null;
       if (controller) {
         try {
           input = strategyFor(gameId, controller, player.id);
@@ -648,6 +654,23 @@ export async function runGame(root: string, gameId: string, players: number): Pr
       }
       if (input) {
         try {
+          if (gameId === "percentile" && controller?.mode === "slider") {
+            // At baseline an early Lock was a no-op. Keep the seeded slider
+            // choice, now that Lock by itself would submit the 50% midpoint.
+            if ("slider" in input) estimateRound = controller.round;
+            if (estimateRound !== controller.round) continue;
+          }
+          if (gameId === "arena" && controller?.aim && controller.round !== undefined) {
+            // At baseline the stick and power stayed where the last player
+            // left them. Repeat those settings once on the next turn, within
+            // this round only. Let the plugin handle every shot and collision.
+            if (shot && shot.round === controller.round) {
+              plugin.onInput(instance, player.id, { pad: { x: shot.x, y: shot.y } });
+              plugin.onInput(instance, player.id, { slider: { axis: "y", value: shot.power } });
+            }
+            const aim: NonNullable<ControllerLike["aim"]> = shot?.round === controller.round ? shot : controller.aim;
+            shot = "action" in input ? { ...aim, round: controller.round } : undefined;
+          }
           plugin.onInput(instance, player.id, input);
         } catch (error) {
           return failure(gameId, players, seed, ticks, lastPhase, `onInput threw: ${(error as Error).message}`);

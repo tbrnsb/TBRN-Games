@@ -132,6 +132,30 @@ describe("racing range and catalog", () => {
 });
 
 describe("racing playthrough", () => {
+  void test("a later seat crossing first within a tick stops the other lanes at that instant", () => {
+    const { instance, state } = start(2);
+    beginRace(instance);
+    Object.assign(state.racers[0], { distance: 99, speed: 10 });
+    Object.assign(state.racers[1], { distance: 99, speed: 20 });
+    racing.onTick(instance, 100);
+    assert.strictEqual(state.winnerIndex, 1);
+    assert.strictEqual(state.elapsedMs, 50);
+    assert.deepStrictEqual(state.racers.map(r => r.distance), [99.5, 100]);
+    assert.deepStrictEqual(state.racers.map(r => r.finished), [false, true]);
+  });
+
+  void test("a crossing after the buzzer cannot change the leader", () => {
+    const { instance, state } = start(2);
+    beginRace(instance);
+    state.elapsedMs = 59_980;
+    Object.assign(state.racers[0], { distance: 99, speed: 20 });
+    Object.assign(state.racers[1], { distance: 99.5, speed: 0 });
+    racing.onTick(instance, 100);
+    assert.strictEqual(state.elapsedMs, 60_000);
+    assert.strictEqual(state.winnerIndex, 1);
+    assert.ok(state.racers.every(racer => !racer.finished));
+  });
+
   test("a one-player race finishes at the line", () => {
     const { players, instance, state } = start(1);
     beginRace(instance);

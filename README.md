@@ -2,7 +2,7 @@
 
 Party games for a room full of phones. One laptop runs the server and the shared screen. Everyone else joins from their browser over Wi-Fi. No app to install, no accounts, no cloud.
 
-[What changed](CHANGES.md) · [Gamepads](GAMEPADS.webp) · [TV gameplay](PLAY.webp) · [Join screen](CONTROLLER.webp) · [Host phone preview](REMOTE.webp) · [Cover gallery](COVERS.webp) · [Artwork credits](CREDITS.md)
+[What changed](CHANGES.md) · [Mobile lobby](MOBILE.webp) · [Gamepads](GAMEPADS.webp) · [TV gameplay](PLAY.webp) · [Join screen](CONTROLLER.webp) · [Host phone preview](REMOTE.webp) · [Cover gallery](COVERS.webp) · [Artwork credits](CREDITS.md)
 
 ![TBRN Games host library with an example room](PREVIEW.webp)
 
@@ -39,7 +39,7 @@ The first phone to join is the host. Keep the TV screen open and tap **Choose a 
 
 If the QR points to the wrong network, select the phone network in TV settings. Click the address beneath the room code to copy the full invite. The preview above uses a sample room. Scan the code on your live screen.
 
-On the laptop, press `/` to search. Focus a game and use the arrow keys to move between covers. Home and End jump to the first and last results.
+On the laptop, press `/` to search. Focus a game and use the arrow keys to move between covers. Home and End jump to the first and last results. Use Page Up, Page Down or the buttons below the shelf to turn a page. The host phone keeps all results in one scrolling list.
 
 ## Phone controls
 
@@ -82,6 +82,24 @@ npm run lint            # ESLint
 npm run probe           # every enabled game at every player count
 npm run probe -- --all  # include retired games
 ```
+
+### Browser checks
+
+With the app running, these optional checks use Playwright and Chromium.
+Set `CHROMIUM_PATH` to a system Chromium executable if needed. For an
+external Playwright install, set `PLAYWRIGHT_PATH` and `PLAYWRIGHT_MODULE`
+to its absolute `index.mjs` path. No extra packages are needed to play.
+
+```sh
+node scripts/check-lobby.mjs http://localhost:3000
+node scripts/check-gamepads.mjs http://localhost:3000
+node motion/qa/check.mjs http://localhost:3000
+```
+
+The lobby check opens a fresh room and launches each enabled game with
+three browser players. The gamepad check simulates server frames to reach
+all 18 controller layouts. The motion check also runs offline without a URL
+to verify the sprite strip and timeline.
 
 Games live in `games/<id>/` as plugins behind a fixed server interface. A game needs `manifest.json`, `server.ts`, and an optional `screen.ts`; the engine loads it without changes. `shared/game-catalog.ts` controls what the lobby shows.
 

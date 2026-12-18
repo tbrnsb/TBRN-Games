@@ -48,3 +48,11 @@ export function participantCount(players: Pick<Player, "connected" | "spectator"
 export function coverUrl(id: string): string {
   return "/assets/covers/" + encodeURIComponent(id) + ".webp";
 }
+
+/** Preserve the selected cover across row-count changes and clamp after filtering. */
+export function shelfPage(total: number, size: number, anchor: number) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const page = Math.max(0, Math.min(pages - 1, Math.floor(anchor / size)));
+  const start = page * size;
+  return { page, pages, start, end: Math.min(start + size, total) };
+}

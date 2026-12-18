@@ -2,45 +2,48 @@
 
 ## Current phase
 
-Games-expansion · Handheld controls and live TV layouts for the 22 enabled
-games. The last commit before this update was `ab7680c` for phone hosting.
-See [the change log](CHANGES.md) and the [phone](GAMEPADS.webp),
-[TV](PLAY.webp) and [lobby](PREVIEW.webp) previews.
+Games-expansion · Lobby, game and controller verification. The previous
+commit was `db49c33`, the handheld and illustrated library redesign.
+See [the change log](CHANGES.md), [TV lobby](PREVIEW.webp), [mobile
+lobby](MOBILE.webp) and [gamepads](GAMEPADS.webp).
 
 ## Done
 
-- Replaced the old covers with vector illustrations and responsive WebP
-  exports. The owner chose bold, simple hand-drawn shapes. The lobby and
-  phone picker share the shelf and keyboard navigation.
-- Updated the controller layouts and added a game menu, opt-in vibration,
-  turn feedback, drawing tools, private ink recovery and pause handling.
-- Added 11 public game layouts and refreshed the other 11. The server
-  guards against stale connections, paused inputs and late host actions.
-- Corrected game behavior in Arena, Darts, Tap Race, Most Likely To,
-  Percentile, Drawful, Slogan Shirts and Frankenanswers. The game roster
-  and dependencies are unchanged.
+- Replaced clipped shelf rows with responsive pages. Desktop hosts can
+  navigate the full catalog by keyboard. The phone remote keeps a scrolling
+  list. The updated design audit closed the 33 findings without waivers.
+- Repaired board captions, keypad input and chat recipient persistence.
+  Private replies, aliases and LOL scoring are covered for the retired
+  Blind Date Chat game. It remains outside the 22-game public library.
+- The crab now greets the host once when the lobby connects. Every sprite
+  cell has a transparent gutter. The timeline and failure fallback have
+  repeatable checks in motion/qa.
+- Added regression checks for clocks, close finishes, anonymous voting,
+  drawings, reconnects and the two changed control defaults. Historical
+  scoring fixtures are unchanged.
 
-## Run and checks
+## Run and verify
 
-Use Node 26 or newer. Run `npm ci` on a fresh checkout, then `npm start`.
-Open http://localhost:3000 and keep the host tab open. Join from phones
-on the same network. The app has no separate build step.
+Use Node 26 or newer, `npm ci` on a fresh checkout, then `npm start`.
+Keep http://localhost:3000 open while phones join on the same network.
+The app has no build step. See [browser checks](README.md#browser-checks)
+for the optional Playwright and Chromium setup.
 
-- TypeScript passed. ESLint had 0 errors and 1,087 warnings.
-- Reviewed Chromium captures of all 22 opening screens on TV and phone.
-  The performance check had no failures. The remaining design checker
-  findings and verification limits are recorded in CHANGES.md.
-- The gameplay suite and probe have not been rerun for this update.
-  No physical phone or Windows run has been completed for this revision.
+- Run `npm test`, `npm run smoke`, `npm run probe -- --all`,
+  `npm run typecheck` and `npm run lint`.
+- All 1,051 tests passed. Smoke, TypeScript and the design gate passed.
+  The probe passed 176 player-count combinations across 37 games.
+  Chromium checks cover 22 launches with three connected phone sessions
+  and 18 controller layouts across three viewports. The phone layout
+  checks send simulated game frames to the real controller UI.
+- Local browser checks use Linux Chromium. The remaining eight design
+  advisories and lint warnings are listed in CHANGES.md.
 
-## In progress and next three actions
+## Next three actions
 
-No open design decision. Release checks remain.
-
-1. Run `npm test`, `npm run smoke` and `npm run probe -- --all`. Pay
-   particular attention to clock expiry, close finishes and drawing recovery.
-2. Check camera joining, aiming, vibration, dropout and rejoin on phones
-   over Wi-Fi, including mobile Safari.
-3. Check the Ubuntu and Windows jobs after an authorized push.
+1. Check the camera join flow, vibration and touch gestures on physical
+   phones, including mobile Safari.
+2. Play a full Rumble over Wi-Fi with intermittent connections.
+3. Check Windows and Ubuntu CI after an authorized push.
 
 No push, merge or tag was requested.

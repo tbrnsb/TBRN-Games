@@ -134,6 +134,7 @@ const preview = document.querySelector<HTMLDialogElement>("#preview")!;
 const live = document.getElementById("live")!;
 const launchError = document.getElementById("launchError")!;
 const greet = greeting(document.querySelector<HTMLElement>(".mascot")!);
+let greetedLobby = false;
 let noticeTimer: ReturnType<typeof setTimeout>;
 function notify(message: string) {
   const notice = document.getElementById("notice")!;
@@ -1131,11 +1132,26 @@ function updatePlayers(
   gameId: string | null,
 ): void {
   const count = participantCount(players);
-  if (count > playerCount) greet();
+  // JOINED and ROOM_STATE may describe the same entrance, including on reconnect.
+  if ((!greetedLobby && status === "lobby") || count > playerCount) greet();
+  if (status === "lobby") greetedLobby = true;
   playerCount = count;
   shelf.updatePlayers(count);
   document.getElementById("waiting")!.classList.toggle("hidden", players.length > 0);
-  playerCountEl.textContent = String(playerCount);
+  // Roll the live tally from the previous number, without changing the
+  // accessible value or announcing intermediate numbers.
+  if (playerCountEl.textContent !== String(playerCount)) {
+    const old = playerCountEl.textContent ?? "0";
+    playerCountEl.textContent = String(playerCount);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const digit = document.createElement("span");
+      digit.textContent = String(playerCount);
+      digit.dataset.previous = old;
+      playerCountEl.replaceChildren(digit);
+      digit.animate([{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+        { duration: 260, easing: "cubic-bezier(.17,.74,.26,1)" });
+    }
+  }
   roomPlayers = players;
 
   seatByPlayerId.clear();

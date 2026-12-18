@@ -119,6 +119,22 @@ const screenOf = (inst: ShirtInstance): TVScreen => plugin.screenState(inst) as 
 const controllerOf = (inst: ShirtInstance, player: TestPlayer): ControllerState =>
   plugin.controllerState(inst, player.id) as ControllerState;
 
+void test("shirt artists see only their own ink and cannot edit a submitted design", () => {
+  const { inst, players } = startGame(3);
+  const first = players[0].id;
+  const ink = { points: [[0, 0], [1, 1]], width: 12, color: "#F00" };
+  const strokes = (id: string) =>
+    (plugin.controllerState(inst, id) as { canvas: { strokes: unknown[] } }).canvas.strokes;
+  plugin.onInput(inst, first, { stroke: ink });
+  assert.deepStrictEqual(strokes(first), [ink]);
+  assert.deepStrictEqual(strokes(players[1].id), []);
+  assert.deepStrictEqual(screenOf(inst).shirts, []);
+  plugin.onInput(inst, first, { action: "action" });
+  plugin.onInput(inst, first, { action: "clear" });
+  plugin.onInput(inst, first, { stroke: { ...ink, color: "#000" } });
+  assert.deepStrictEqual(inst.state.designs[0], [ink]);
+});
+
 /** Draw in every design seat, then write a slogan on every phone. */
 function drawAndWrite(inst: ShirtInstance, players: TestPlayer[]): void {
   for (const seat of inst.state.designers) {

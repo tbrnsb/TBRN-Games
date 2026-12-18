@@ -15,8 +15,8 @@ function pose(t) {
   const sides = draw => [-1, 1].map(i => `<g transform="translate(48 0) scale(${i} 1)">${draw}</g>`).join("");
   return `<g stroke="${ink}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="${shell}">
     ${sides(`<path d="M9 ${y+7}L18 63L22 71M17 ${y+3}L29 56L36 65" stroke="${shell}" stroke-width="5" fill="none"/>
-      <path d="M20 ${y}L33 ${39-13*t}" stroke="${shell}" stroke-width="8"/>
-      <g transform="translate(33 ${34-14*t}) rotate(${20-15*t})">
+      <path d="M20 ${y}L30 ${39-13*t}" stroke="${shell}" stroke-width="8"/>
+      <g transform="translate(30 ${34-14*t}) rotate(${20-15*t})">
         <path d="M-11 -9L-1 0L${6+4*t} -13C18 0 11 12 1 12C-10 12 -17 3 -11 -9Z"/>
       </g>`)}
     <ellipse cx="48" cy="${y}" rx="27" ry="19"/>

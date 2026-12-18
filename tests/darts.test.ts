@@ -7,6 +7,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert";
+import { PLAYER_TIMEOUT_MS } from "../shared/constants.js";
 import darts, { AIM_SWEEP_MS, DARTBOARD_RADIUS } from "../games/darts/server.ts";
 import { createDualSliderLayout } from "../shared/controllers.ts";
 
@@ -94,6 +95,25 @@ function close(actual: number, expected: number, label: string): void {
 }
 
 describe("darts: marker sweep", () => {
+  void test("a short dropout holds a lock and an expired one passes without a throw", () => {
+    const inst = start();
+    tick(inst, HALF_SWEEP);
+    lockAxis(inst, "p0");
+    inst.players[0].connected = false;
+    tick(inst, Math.min(PLAYER_TIMEOUT_MS / 2, 1_000));
+    assert.strictEqual(inst.state.lockedX, 0.5);
+    assert.strictEqual(inst.state.markerY, 0);
+    inst.players[0].connected = true;
+    tick(inst, HALF_SWEEP);
+    assert.strictEqual(inst.state.markerY, 0.5);
+    inst.players[0].connected = false;
+    for (let ms = PLAYER_TIMEOUT_MS; ms > 0; ms -= 2_000) tick(inst, Math.min(ms, 2_000));
+    assert.strictEqual(inst.state.currentPlayer, 1);
+    assert.strictEqual(inst.state.lockedX, null);
+    assert.strictEqual(inst.state.phase, "aimX");
+    assert.deepStrictEqual(inst.state.throws, []);
+  });
+
   test("constant speed across fixed 500 ms ticks, bouncing at both edges", () => {
     const inst = start(2);
     const s = inst.state;

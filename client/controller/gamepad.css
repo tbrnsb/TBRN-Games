@@ -367,7 +367,10 @@
 #controllerContainer .rank-actions { position: sticky; bottom: 0; background: var(--ink); padding: 6px 0; }
 #controllerContainer .rank-actions .rank-submit { flex-grow: 2; }
 .rank-empty, .chat-remaining, .board-hint { color: var(--soft); font-size: 14px; }
+#controllerContainer .chat-contacts { flex-shrink: 0; }
 #controllerContainer .chat-contact { min-height: 46px; }
+#controllerContainer .chat-lol { flex: none; font-size: 16px; }
+#controllerContainer .chat-lol:enabled { background: var(--gold); color: var(--ink); }
 #controllerContainer .chat-msg { overflow-wrap: anywhere; font-size: 16px; line-height: 1.4; }
 #controllerContainer .chat-send { width: auto; flex: 0 0 auto; }
 #controllerContainer .board-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
