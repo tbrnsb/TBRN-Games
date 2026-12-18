@@ -61,6 +61,8 @@ export interface JoinedMessage extends BaseMessage {
 
 export interface RoomStateMessage extends BaseMessage {
   type: "roomState";
+  /** Only on the private update to a newly promoted host. Never broadcast. */
+  hostToken?: string;
   payload: RoomStateAny;
 }
 

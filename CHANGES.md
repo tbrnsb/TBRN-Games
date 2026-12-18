@@ -1,11 +1,33 @@
 # TBRN Games update · 18 December 2026
 
-[View the lobby](PREVIEW.webp) · [View the phone](CONTROLLER.webp) · [Artwork credits](CREDITS.md)
+[View the lobby](PREVIEW.webp) · [Join screen](CONTROLLER.webp) · [Host phone](REMOTE.webp) · [Artwork credits](CREDITS.md)
 
 Start a game night with Node 26 or newer. Run `npm ci` on a fresh checkout,
 then `npm start` and open [the host screen](http://localhost:3000). Connect
 phones to the same Wi-Fi or hotspot and scan the QR on the live screen.
 The screenshot uses a sample address.
+
+## New in this pass · Host from your phone
+
+- Keep the shared screen open. On the first phone to join, tap **Choose a
+  game** in the lobby. Browse the same 22 covers as the TV, search, filter
+  by category or player count, save favorites or tap **Surprise me**.
+  Favorites are local to each browser.
+- Tap a game to read its description and confirm the start. The button
+  follows the live player count. You can turn on Fast Quiz from the phone.
+  Poker and Guess the Imposter use default settings when launched here.
+  Use the TV for custom settings and Royal Rumble.
+- The picker closes when a game starts, a Rumble takes over, the host
+  leaves or the phone disconnects. A failed library request can be retried.
+- The server prevents two simultaneous launches from replacing a game.
+  A standalone preview cannot start a Rumble slot by accident.
+- Shared room updates now clear every seat’s private rejoin token. If the
+  server removes an absent host’s seat, the replacement host receives
+  controls privately without refreshing the phone.
+
+TypeScript passed and lint reported zero errors with 1,087 existing warnings.
+The phone preview was captured in Chromium with three connected browser
+seats. The automated suite was not rerun for this pass.
 
 ## Host screen
 
@@ -55,7 +77,9 @@ The screenshot uses a sample address.
   styles and the animation timeline. No new npm dependencies or changes to
   the game roster, scoring or rules.
 
-## Local verification
+## Local verification of the original lobby and controller refresh
+
+These results cover commits `e4cff91` and `44f1428`, before phone hosting.
 
 - `npm test` passed all 1,035 tests. The same suite passed with three workers.
   Earlier parallel runs exposed timing failures in the socket suites.

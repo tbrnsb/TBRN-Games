@@ -2,42 +2,40 @@
 
 ## Current state
 
-Games-expansion, local arcade library and controller refresh. The previous
-commit is e4cff91, which fixed finished Rumble dismissal and join fixtures.
-The current change delivers the matching clients and documentation. See
-[CHANGES.md](CHANGES.md) for the complete change list and verification.
+Games-expansion now includes the first-phone game picker. The previous commit
+was 44f1428, the illustrated library and controller refresh, following e4cff91
+for Rumble dismissal. [CHANGES.md](CHANGES.md) covers all three changes.
+[REMOTE.webp](REMOTE.webp) shows the picker with three connected players.
 
 ## Done
 
-- All 22 enabled games have original local cover art. The host library
-  supports search, categories, Playable, favorites, previews and Surprise me.
-- Network selection, short address, copy invite, connection state, fullscreen,
-  sound control and player counts share the host toolbar and join panel.
-- Phones have a new join flow, expired QR recovery, a live lobby summary,
-  a collapsible table menu during play and explicit leave and rejoin actions.
-- The finished Rumble dismissal returns both clients to standalone play.
-- Oil Motion uses a 12-frame local sprite with a reduced-motion fallback.
-  See motion/README.md and CREDITS.md for production notes.
-- The server remains authoritative. Game rules and scoring are unchanged.
+- The first phone can open Choose a game from the lobby. Both hosts share the
+  same catalog, filters, preview eligibility, favorites logic and shuffle.
+  Favorites stay in each browser. Only the host needs to load the picker art.
+- The phone launches standalone games with defaults and offers Fast Quiz.
+  Custom Poker and Imposter settings and Royal Rumble remain on the TV.
+- The server rejects simultaneous launches and stale standalone previews
+  during a Rumble. Shared snapshots clear seat credentials. When an absent
+  host seat is removed, the next host receives a private room update.
+- Game rules, scores and the 22-game roster are unchanged.
 
-## Run and check
+## Run and checks
 
 Use Node 26 or newer, npm ci, npm start, then open http://localhost:3000.
-The laptop and phones must share a network. No separate build is needed.
+Keep that screen open and join from phones on the same network.
+The app runs without a build step.
 
-- npm test passed 1,035 tests. Earlier runs under load saw timing failures.
-- npm run typecheck and npm run smoke passed.
-- npm run lint reported zero errors and 1,087 warnings.
-- npm run probe -- --all passed all 176 runs.
-- Chromium passed a host and three simulated phones, including the Rumble
-  finale, returning to Quiz, reactions, disconnect, leave and rejoin.
+- npm run typecheck passed. npm run lint reported zero errors and 1,087 warnings.
+- Captured the picker in Chromium at 390 × 844 with three browser seats.
+- No automated tests were run for this latest change. Previous results and
+  outstanding hardware coverage are recorded in CHANGES.md.
 
 ## In progress and next three actions
 
-No ongoing implementation or pending decisions. Follow-up checks for release:
+No pending implementation or design decisions. Release checks still open.
 
-1. Exercise the camera QR flow on physical phones and a real hotspot.
-2. Check Windows and Ubuntu CI after a push authorized by the owner.
-3. Address the existing lint warnings separately.
+1. Cover concurrent launches, private room updates and host transfer in CI.
+2. Exercise the QR flow and host controls on physical phones over Wi-Fi.
+3. Check Windows and Ubuntu CI after an authorized push.
 
 No push, merge or tag was requested.

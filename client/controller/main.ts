@@ -7,8 +7,11 @@
  * on JOINED so a refresh or dropped connection can rejoin the same room.
  */
 
-import type { ClientMessage, ServerMessage, ControllerType, PlayerPresence, RoomState, RoomPause, SessionView } from "../../shared/types.ts";
+import type { ClientMessage, ServerMessage, ControllerType, PlayerPresence, RoomPause, SessionView } from "../../shared/types.ts";
 import { joinTarget } from "./join-target.ts";
+import { createRemote } from "./remote.ts";
+import { fetchGames } from "../screen/shelf.ts";
+import { participantCount } from "../screen/library.ts";
 import { greeting } from "../assets/mascot/wave.ts";
 import { MESSAGE_TYPES } from "../../shared/constants.js";
 import { getLayout } from "../../shared/controllers.ts";
@@ -82,12 +85,24 @@ const greet = greeting(document.querySelector<HTMLElement>(".mascot")!);
 const rejoin = document.getElementById("rejoin")!;
 const tableCount = document.getElementById("tableCount")!;
 const tableToggle = document.getElementById("tableToggle")!;
+const updateRemote = createRemote(getGames);
+function syncRemote() {
+  const available = isHost && !mySpectator && myPresence === "active"
+    && roomStatus === "lobby" && !inGame && !sessionPayload?.session;
+  updateRemote(available ? { roomId, token: hostToken } : null, hostConnected);
+  if (available) statusEl.textContent = "You’re hosting. Pick a game here or on the TV.";
+  else if (isHost && sessionPayload?.session && !inGame && myPresence === "active") {
+    statusEl.textContent = "Manage Royal Rumble on the TV.";
+  }
+}
 tableToggle.onclick = () => {
   tableToggle.setAttribute("aria-expanded", String(tableToggle.getAttribute("aria-expanded") !== "true"));
 };
 
 function useManualCode() {
   roomId = rejoinToken = playerId = hostToken = "";
+  isHost = false;
+  syncRemote();
   linkedFromQr = false;
   controllerArea.classList.add("hidden");
   joinForm.classList.remove("hidden");
@@ -128,6 +143,10 @@ function connect() {
   };
 
   ws.onclose = () => {
+    hostToken = "";
+    isHost = false;
+    syncRemote();
+    renderHostControls();
     changeRoom.disabled = false;
     connDot.className = "dot off";
     statusEl.textContent = "Reconnecting…";
@@ -160,7 +179,7 @@ function handleMessage(msg: ServerMessage) {
       roomStatus = msg.payload.roomState.status;
       roomPause = msg.payload.roomState.pause ?? null;
       hostGameId = msg.payload.roomState.gameId;
-      hostConnected = connectedParticipants(msg.payload.roomState);
+      hostConnected = participantCount(msg.payload.roomState.players);
       // Persist so a refresh or network drop can rejoin this room.
       try {
         localStorage.setItem("tbrn_rejoin_token", rejoinToken);
@@ -182,6 +201,7 @@ function handleMessage(msg: ServerMessage) {
       coach.classList.remove("your-turn");
       renderSeatState(false);
       renderHostControls();
+      syncRemote();
       break;
     }
     case MESSAGE_TYPES.ROOM_STATE:
@@ -192,10 +212,13 @@ function handleMessage(msg: ServerMessage) {
         myPresence = me?.presence ?? (me?.connected === false ? "away" : "active");
         mySpectator = me?.spectator === true;
       }
+      if (msg.playerId === playerId && msg.payload.hostPlayerId === playerId && msg.hostToken) {
+        hostToken = msg.hostToken;
+      }
       isHost = !!hostToken && msg.payload.hostPlayerId === playerId;
       roomPause = msg.payload.pause ?? null;
       hostGameId = msg.payload.gameId;
-      hostConnected = connectedParticipants(msg.payload);
+      hostConnected = participantCount(msg.payload.players);
       tableCount.textContent = `Room ${msg.payload.code} · ${hostConnected} player${hostConnected === 1 ? "" : "s"}`;
       if (msg.payload.status !== "playing") {
         document.getElementById("howTo")?.classList.add("hidden");
@@ -220,6 +243,7 @@ function handleMessage(msg: ServerMessage) {
       }
       renderSeatState(inGame);
       renderHostControls();
+      syncRemote();
       break;
     case MESSAGE_TYPES.GAME_STATE: {
       const payload = msg.payload as {
@@ -246,7 +270,10 @@ function handleMessage(msg: ServerMessage) {
       // A game starts without a room-state broadcast; the first game frame is
       // what tells the host phone a game is now running.
       if (typeof payload.gameId === "string") hostGameId = payload.gameId;
-      roomStatus = "playing";
+      if (roomStatus !== "playing") {
+        roomStatus = "playing";
+        syncRemote();
+      }
       renderHostControls();
       if (payload.gameName) {
         gameName = payload.gameName;
@@ -318,6 +345,7 @@ function handleMessage(msg: ServerMessage) {
       };
       sessionPayload = payload;
       renderSessionCard();
+      syncRemote();
       break;
     }
     case MESSAGE_TYPES.ERROR: {
@@ -416,10 +444,6 @@ function renderSeatState(playing: boolean): void {
 
 // --- Host controls (first phone) ---
 
-function connectedParticipants(state: RoomState): number {
-  return state.players.filter((p) => p.connected && !p.spectator).length;
-}
-
 /** Minimum for the running game; the catalog endpoint is loaded once. */
 function minimumFor(gameId: string | null): number {
   if (!gameId) return 0;
@@ -493,20 +517,18 @@ async function hostRequest(action: "pause" | "resume" | "end-game"): Promise<voi
   }
 }
 
-/** Load game limits once so the host hint can explain a locked Resume. */
-async function loadGameMinimums(): Promise<void> {
-  try {
-    const res = await fetch("/api/games");
-    const data = (await res.json()) as { games?: Array<{ id?: string; minPlayers?: number }> };
-    for (const game of data.games ?? []) {
-      if (typeof game.id === "string" && typeof game.minPlayers === "number") {
-        gameMinimums.set(game.id, game.minPlayers);
-      }
-    }
+/** Share one catalog request between the pause controls and game picker. */
+let catalog: ReturnType<typeof fetchGames> | undefined;
+function getGames() {
+  catalog ??= fetchGames().then(games => {
+    for (const game of games) gameMinimums.set(game.id, game.minPlayers);
     renderHostControls();
-  } catch (e) {
-    console.warn("[Controller] Could not load game limits", e);
-  }
+    return games;
+  }).catch(error => {
+    catalog = undefined;
+    throw error;
+  });
+  return catalog;
 }
 
 hostPauseBtn.addEventListener("click", () => void hostRequest("pause"));
@@ -587,6 +609,7 @@ leaveBtn.addEventListener("click", () => {
   };
   ws.send(JSON.stringify(msg));
   myPresence = "left";
+  syncRemote();
   statusEl.textContent = "You left the table";
   renderSeatState(inGame);
 });
@@ -826,7 +849,7 @@ if (paramRoom) {
 }
 
 setupReactions();
-void loadGameMinimums();
+void getGames().catch(error => console.warn("[Controller] Could not load games", error));
 
 if (!roomId) {
   codeInput.focus();

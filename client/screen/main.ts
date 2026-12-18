@@ -14,7 +14,7 @@ import { GAME_CATALOG, gameAvailability } from "../../shared/game-catalog.ts";
 import { RUMBLE_PRESETS } from "../../shared/rumble-presets.ts";
 import { SEATS, seatForIndex, type SeatIdentity } from "../../shared/seat-identity.ts";
 import { interludeCard, standingsMovement, type MovementDirection } from "../../shared/interlude.ts";
-import { createShelf, gameName, type GameManifestLite } from "./shelf.ts";
+import { createShelf, fetchGames, gameName, type GameManifestLite } from "./shelf.ts";
 import { createInvite } from "./invite.ts";
 import { participantCount, coverUrl } from "./library.ts";
 import { greeting } from "../assets/mascot/wave.ts";
@@ -393,12 +393,7 @@ let manifests: GameManifestLite[] = [];
 
 async function loadGames(): Promise<void> {
   try {
-    const res = await fetch("/api/games");
-    const data = (await res.json()) as { games: GameManifestLite[] };
-    // Surface the fastest games first, keeping a stable order as the room fills.
-    manifests = (data.games ?? []).sort((a, b) =>
-      (GAME_CATALOG[a.id]?.minutes.standalone ?? Infinity) - (GAME_CATALOG[b.id]?.minutes.standalone ?? Infinity)
-      || a.minPlayers - b.minPlayers);
+    manifests = await fetchGames();
     shelf.load(manifests);
     updateLaunchBar();
   } catch (e) {
@@ -1350,6 +1345,7 @@ function showPlaying() {
   rumbleSetup.close();
   dismissInterlude();
   const wasHidden = playing.classList.contains("hidden");
+  if (wasHidden && !settingsPanel.classList.contains("hidden")) closeSettings();
   lobby.classList.add("hidden");
   playing.classList.remove("hidden");
   endGameBtn.classList.remove("hidden");
@@ -1365,7 +1361,7 @@ startBtn.addEventListener("click", async () => {
     const res = await fetch(`/api/rooms/${roomId}/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-host-token": hostToken },
-      body: JSON.stringify({ gameId: selectedGameId, options: hostOptionsFor(selectedGameId) }),
+      body: JSON.stringify({ gameId: selectedGameId, standalone: true, options: hostOptionsFor(selectedGameId) }),
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { message?: string };

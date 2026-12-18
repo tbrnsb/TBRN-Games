@@ -12,6 +12,16 @@ export function gameName(game: GameManifestLite): string {
   return GAME_CATALOG[game.id]?.displayName ?? game.displayName ?? game.name;
 }
 
+/** Both host devices list shorter games first, even as players arrive. */
+export async function fetchGames(): Promise<GameManifestLite[]> {
+  const res = await fetch("/api/games");
+  if (!res.ok) throw new Error("Game library unavailable");
+  const { games } = await res.json() as { games: GameManifestLite[] };
+  return games.sort((a, b) =>
+    (GAME_CATALOG[a.id]?.minutes.standalone ?? Infinity) - (GAME_CATALOG[b.id]?.minutes.standalone ?? Infinity)
+    || a.minPlayers - b.minPlayers);
+}
+
 function icon(name: string) {
   return `<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#${name}"/></svg>`;
 }

@@ -2,7 +2,7 @@
 
 Party games for a room full of phones. One laptop runs the server and the shared screen. Everyone else joins from their browser over Wi-Fi. No app to install, no accounts, no cloud.
 
-[What changed](CHANGES.md) · [Phone preview](CONTROLLER.webp) · [Artwork credits](CREDITS.md)
+[What changed](CHANGES.md) · [Phone preview](CONTROLLER.webp) · [Host phone preview](REMOTE.webp) · [Artwork credits](CREDITS.md)
 
 ![TBRN Games host library with an example room](PREVIEW.webp)
 
@@ -34,6 +34,8 @@ Open `http://localhost:3000` on the laptop. The screen shows a QR code. Players 
 - **Skill and cards:** Darts, Slingshot Arena, Tap Race, Texas Hold'em
 
 Rooms hold up to eight players. Browse the library or filter by category, title, favorites and current player count. **Surprise me** picks a playable game from your results. Open its preview to see the rules and any settings, then start when everyone is ready. See [the game guide](GAMES.md) for details.
+
+The first phone to join is the host. Keep the TV screen open and tap **Choose a game** on that phone to start a standalone game. Favorites stay in the browser where you saved them. The phone can toggle Fast Quiz. Use the TV to customize Poker or Guess the Imposter, or to run Royal Rumble.
 
 If the QR points to the wrong network, select the phone network in TV settings. Click the address beneath the room code to copy the full invite. The preview above uses a sample room. Scan the code on your live screen.
 

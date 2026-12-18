@@ -1272,6 +1272,7 @@
         <img class="idle-art" src="/assets/covers/crab.webp" alt="">
         <p class="idle-title">You’re in!</p>
         <p id="tableCount"></p>
+        <button class="primary" id="openLibrary" aria-haspopup="dialog" hidden>Choose a game</button>
         <p class="idle-copy">Keep this tab open. Your controls will appear when the game starts.</p>
       </div>
       <div id="controllerContainer"></div>
@@ -1284,6 +1285,37 @@
       </div>
     </section>
   </main>
+  <dialog class="remote" id="library" aria-labelledby="libraryTitle">
+    <header>
+      <h2 id="libraryTitle">Choose a game</h2>
+      <span id="remoteCount" aria-live="polite"></span>
+      <button class="close" id="closeLibrary" aria-label="Close library" autofocus><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#x"/></svg></button>
+    </header>
+    <div class="filters">
+      <label><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg><input type="search" id="search" placeholder="Search games" aria-label="Search games"></label>
+      <select id="kind" aria-label="Category"><option value="">All categories</option></select>
+    </div>
+    <div class="modes" role="group" aria-label="Show games">
+      <button data-mode="all" aria-pressed="true">All <span id="gameCount"></span></button>
+      <button data-mode="ready" aria-pressed="false">Playable</button>
+      <button data-mode="favorites" aria-pressed="false">Favorites</button>
+    </div>
+    <div id="gamePicker"></div>
+    <p class="hint" id="libraryNote" role="status"></p>
+    <button id="retryLibrary" class="primary" hidden>Retry loading games</button>
+    <button id="shuffle" class="primary" aria-haspopup="dialog" disabled><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#shuffle"/></svg>Surprise me</button>
+  </dialog>
+  <dialog class="remote" id="preview" aria-labelledby="gameTitle">
+    <img id="remoteCover" alt="">
+    <h2 id="gameTitle"></h2>
+    <p id="gameDetails"></p>
+    <p id="gameCopy"></p>
+    <label id="fastField" hidden><input type="checkbox" id="fastQuiz">Fast mode</label>
+    <p id="defaultOptions" class="hint" hidden>Starts with default settings. For custom settings, start on the TV.</p>
+    <p id="startError" class="hint error" role="alert"></p>
+    <button class="primary" id="launchGame">Start game</button>
+    <button id="backToLibrary">Back to games</button>
+  </dialog>
   <script type="module" src="/controller/main.ts"></script>
 </body>
 </html>

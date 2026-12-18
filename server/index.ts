@@ -433,12 +433,29 @@ function sendCurrentGameFrame(room: RoomState, player: Player): void {
 }
 
 /**
- * Room copy with the live game instance stripped out.
- * room.gameState contains private per-player data (hole cards, boards,
- * secret characters) and must never be sent to clients.
+ * Never publish the game instance or seat credentials. Each phone receives
+ * its own rejoin token separately in its private JOINED message.
  */
 function publicRoom(room: RoomState): RoomState {
-  return { ...room, gameState: null };
+  const players = room.players.map(player => ({ ...player, rejoinToken: "" }));
+  return { ...room, players, gameState: null };
+}
+
+/** Transfer control without replaying JOINED and resetting the session UI. */
+function reassignHost(room: RoomState): void {
+  const host = room.players.find(player => player.connected) ?? room.players[0];
+  room.hostPlayerId = host?.id ?? null;
+  if (!host?.connected) return; // An absent host receives its token on rejoin.
+  const ws = playerSockets.get(host.id);
+  if (ws?.readyState !== WebSocket.OPEN) return;
+  send(ws, {
+    type: MESSAGE_TYPES.ROOM_STATE,
+    roomId: room.id,
+    playerId: host.id,
+    timestamp: Date.now(),
+    hostToken: hostTokenFor(room.id),
+    payload: publicRoom(room),
+  });
 }
 
 /**
@@ -1423,8 +1440,7 @@ function scheduleSeatReap(room: RoomState, playerId: string): void {
       return;
     }
     if (currentRoom.hostPlayerId === playerId) {
-      const connectedPlayers = currentRoom.players.filter((p) => p.connected);
-      currentRoom.hostPlayerId = (connectedPlayers[0] ?? currentRoom.players[0]).id;
+      reassignHost(currentRoom);
     }
     broadcast(currentRoom, { type: MESSAGE_TYPES.ROOM_STATE, roomId: currentRoom.id, timestamp: Date.now(), payload: publicRoom(currentRoom) });
   }, PLAYER_TIMEOUT_MS);
@@ -1584,11 +1600,6 @@ async function handleSessionStart(req: IncomingMessage, res: ServerResponse, url
     return true;
   }
   if (!requireHost(req, res, room)) return true;
-  if (room.status !== "lobby") {
-    res.writeHead(409, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ code: "GAME_IN_PROGRESS", message: "Finish the current game first" }));
-    return true;
-  }
 
   let body: Record<string, unknown>;
   try {
@@ -1599,6 +1610,12 @@ async function handleSessionStart(req: IncomingMessage, res: ServerResponse, url
     return true;
   }
 
+  // The phone can start a standalone game while the TV request is in flight.
+  if (room.status !== "lobby") {
+    res.writeHead(409, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ code: "GAME_IN_PROGRESS", message: "Finish the current game first" }));
+    return true;
+  }
   const presetId = typeof body.presetId === "string" ? body.presetId : "";
   const preset = RUMBLE_PRESETS.find((entry) => entry.id === presetId);
   if (!preset) {
@@ -1985,7 +2002,7 @@ async function handleStartGame(req: IncomingMessage, res: ServerResponse, url: U
     return true;
   }
 
-  // Verify the request comes from the host screen.
+  // The TV and the host phone share the same authorization.
   if (!requireHost(req, res, room)) return true;
 
   let body: Record<string, unknown>;
@@ -1999,6 +2016,18 @@ async function handleStartGame(req: IncomingMessage, res: ServerResponse, url: U
   }
 
   const session = roomSessions.get(room.id);
+  // Check after reading the body so two devices cannot replace a live game
+  // or accidentally start a Rumble slot from a stale standalone preview.
+  if (!session && room.status !== "lobby") {
+    res.writeHead(409, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ code: "GAME_IN_PROGRESS", message: "Finish the current game first" }));
+    return true;
+  }
+  if (session && body.standalone === true) {
+    res.writeHead(409, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ code: "SESSION_EXISTS", message: "Return to the lobby on the TV first" }));
+    return true;
+  }
   let gameId: string;
   let startOptions: Record<string, unknown> | undefined;
   let participants: Player[];
@@ -2052,7 +2081,7 @@ async function handleStartGame(req: IncomingMessage, res: ServerResponse, url: U
       }
     }
     if (room.hostPlayerId && !room.players.some((p) => p.id === room.hostPlayerId)) {
-      room.hostPlayerId = room.players[0]?.id ?? null;
+      reassignHost(room);
     }
     participants = room.players.filter((p) => !p.spectator);
   }
@@ -2092,6 +2121,9 @@ async function handleStartGame(req: IncomingMessage, res: ServerResponse, url: U
     beginGameInRoom(room, plugin, participants, startOptions);
   } catch (e) {
     console.error("[Server] Error starting game:", e);
+    room.status = "lobby";
+    room.gameId = null;
+    room.gameState = null;
     if (session) abortRound(session);
     res.writeHead(500, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ code: "START_FAILED", message: "The game could not start" }));
