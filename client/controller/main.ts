@@ -64,6 +64,27 @@ const seatBadgeEl = document.getElementById("seatBadge")!;
 const connDot = document.getElementById("connDot")!;
 const gameLabel = document.getElementById("gameLabel")!;
 const coach = document.getElementById("coach")!;
+const roundClock = document.querySelector<HTMLTimeElement>("#roundClock")!;
+
+/** The public clock is a fallback for games that send only the prompt privately. */
+function updateRoundClock(controller: Record<string, unknown>, screen: unknown) {
+  const stage = screen as { timerMs?: number; timeLeft?: number } | null;
+  const ms = controller.timeLeft ?? controller.timerMs ?? stage?.timerMs ?? stage?.timeLeft;
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0 ||
+    myPresence === "left" || hostGameId === "quiz" || hostGameId === "poker" || hostGameId === "racing") {
+    if (!roundClock.hidden) roundClock.hidden = true;
+    return;
+  }
+  const seconds = Math.ceil(ms / 1000);
+  if (roundClock.hidden) roundClock.hidden = false;
+  if (roundClock.dateTime !== "PT" + seconds + "S") {
+    roundClock.dateTime = "PT" + seconds + "S";
+    roundClock.textContent = seconds >= 60
+      ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+      : seconds + "s";
+    roundClock.classList.toggle("urgent", seconds <= 5);
+  }
+}
 const idle = document.getElementById("idle")!;
 const statusEl = document.getElementById("status")!;
 const controllerContainer = document.getElementById("controllerContainer")!;
@@ -75,7 +96,6 @@ const reactionBar = document.getElementById("reactionBar")!;
 const reactionHint = document.getElementById("reactionHint")!;
 const leaveBtn = document.getElementById("leaveBtn") as HTMLButtonElement;
 const hostControls = document.getElementById("hostControls")!;
-const hostPauseBtn = document.getElementById("hostPauseBtn") as HTMLButtonElement;
 const hostWaitBtn = document.getElementById("hostWaitBtn") as HTMLButtonElement;
 const hostResumeBtn = document.getElementById("hostResumeBtn") as HTMLButtonElement;
 const hostEndBtn = document.getElementById("hostEndBtn") as HTMLButtonElement;
@@ -95,9 +115,66 @@ function syncRemote() {
     statusEl.textContent = "Manage Royal Rumble on the TV.";
   }
 }
+const tableMenu = document.querySelector<HTMLDialogElement>("#tableMenu")!;
+const tableTools = document.getElementById("tableTools")!;
+const pauseNote = document.getElementById("pauseNote")!;
+const haptics = document.querySelector<HTMLInputElement>("#haptics")!;
+if (typeof navigator.vibrate === "function") {
+  document.getElementById("hapticsField")!.hidden = false;
+  try { haptics.checked = localStorage.getItem("tbrn_vibrate") === "on"; } catch { /* Optional storage. */ }
+  haptics.onchange = () => {
+    try { localStorage.setItem("tbrn_vibrate", haptics.checked ? "on" : "off"); } catch { /* Optional storage. */ }
+    if (haptics.checked) navigator.vibrate(12);
+  };
+  controllerContainer.addEventListener("pointerdown", event => {
+    if (haptics.checked && (event.target as Element).closest("button:enabled")) navigator.vibrate(9);
+  });
+}
+// Offer the pause menu once. A manually opened menu belongs to the player.
+let pauseMenu: "idle" | "automatic" | "handled" = "idle";
 tableToggle.onclick = () => {
-  tableToggle.setAttribute("aria-expanded", String(tableToggle.getAttribute("aria-expanded") !== "true"));
+  if (pauseMenu === "automatic") pauseMenu = "handled";
+  tableMenu.showModal();
 };
+document.getElementById("closeMenu")!.onclick = () => tableMenu.close();
+tableMenu.onclose = () => {
+  if (!tableMenu.open && pauseMenu === "automatic") pauseMenu = "handled";
+  resetHostEnd();
+};
+// A held private role must be covered again when the app loses focus.
+function coverRole() {
+  controllerContainer.querySelector(".role-card.visible")?.classList.remove("visible");
+}
+window.addEventListener("blur", coverRole);
+document.addEventListener("visibilitychange", coverRole);
+
+function syncTableMenu(playing: boolean) {
+  const show = playing && myPresence !== "left";
+  if (!show) pauseMenu = "idle";
+  if (show === (tableTools.parentElement === tableMenu)) return;
+  if (show) tableMenu.append(tableTools);
+  else {
+    tableMenu.close();
+    tableToggle.after(tableTools);
+    resetHostEnd();
+  }
+}
+
+function syncInputLock(offline = false) {
+  const paused = roomPause !== null && roomStatus === "playing";
+  controllerContainer.inert = paused || offline;
+  if (controllerContainer.inert) coverRole();
+  pauseNote.hidden = !paused && !offline;
+  pauseNote.textContent = offline ? "Reconnecting to the room…"
+    : "Game paused. Waiting for players to reconnect.";
+  if (offline || !paused) {
+    if (pauseMenu === "automatic") tableMenu.close();
+    pauseMenu = "idle";
+  } else if (pauseMenu === "idle" && isHost && myPresence !== "left" && tableTools.parentElement === tableMenu) {
+    pauseMenu = tableMenu.open ? "handled" : "automatic";
+    if (pauseMenu === "automatic") tableMenu.showModal();
+  }
+}
 
 function useManualCode() {
   roomId = rejoinToken = playerId = hostToken = "";
@@ -105,6 +182,9 @@ function useManualCode() {
   syncRemote();
   linkedFromQr = false;
   controllerArea.classList.add("hidden");
+  gameLabel.textContent = "";
+  roundClock.hidden = true;
+  syncTableMenu(false);
   joinForm.classList.remove("hidden");
   codeField.classList.remove("hidden");
   roomLinked.classList.add("hidden");
@@ -148,6 +228,8 @@ function connect() {
     syncRemote();
     renderHostControls();
     changeRoom.disabled = false;
+    tableMenu.close();
+    syncInputLock(true);
     connDot.className = "dot off";
     statusEl.textContent = "Reconnecting…";
     coach.classList.remove("your-turn");
@@ -199,7 +281,10 @@ function handleMessage(msg: ServerMessage) {
       idle.classList.remove("hidden");
       statusEl.textContent = "Waiting for the host to start…";
       coach.classList.remove("your-turn");
+      lastSignature = "";
+      controllerContainer.replaceChildren();
       renderSeatState(false);
+      syncInputLock();
       renderHostControls();
       syncRemote();
       break;
@@ -222,6 +307,7 @@ function handleMessage(msg: ServerMessage) {
       tableCount.textContent = `Room ${msg.payload.code} · ${hostConnected} player${hostConnected === 1 ? "" : "s"}`;
       if (msg.payload.status !== "playing") {
         document.getElementById("howTo")?.classList.add("hidden");
+        document.getElementById("howTo")!.textContent = "";
       }
       inGame = msg.payload.status === "playing" && !!msg.payload.gameId;
       if (msg.payload.status === "playing" && msg.payload.gameId) {
@@ -231,8 +317,9 @@ function handleMessage(msg: ServerMessage) {
         // Back in the lobby (game over or not started yet).
         gameName = "";
         gameLabel.textContent = "";
+        roundClock.hidden = true;
         controllerContainer.innerHTML = "";
-        tableToggle.setAttribute("aria-expanded", "false");
+        syncTableMenu(false);
         idle.classList.remove("hidden");
         lastSignature = "";
         currentControllerType = "one-button";
@@ -242,6 +329,7 @@ function handleMessage(msg: ServerMessage) {
         renderSessionCard();
       }
       renderSeatState(inGame);
+      syncInputLock();
       renderHostControls();
       syncRemote();
       break;
@@ -263,7 +351,7 @@ function handleMessage(msg: ServerMessage) {
         break;
       }
       const howToEl = document.getElementById("howTo");
-      if (howToEl && typeof payload.howTo === "string" && payload.howTo) {
+      if (howToEl && typeof payload.howTo === "string" && payload.howTo && howToEl.textContent !== payload.howTo) {
         howToEl.textContent = payload.howTo;
         howToEl.classList.remove("hidden");
       }
@@ -274,7 +362,8 @@ function handleMessage(msg: ServerMessage) {
         roomStatus = "playing";
         syncRemote();
       }
-      renderHostControls();
+      if (!inGame) renderHostControls();
+      updateRoundClock(controller, payload.screen);
       if (payload.gameName) {
         gameName = payload.gameName;
       }
@@ -287,7 +376,7 @@ function handleMessage(msg: ServerMessage) {
       // playable view for them.
       if (controller.spectator === true || mySpectator) {
         inGame = true;
-        gameLabel.textContent = gameName;
+        if (gameLabel.textContent !== gameName) gameLabel.textContent = gameName;
         statusEl.textContent = gameName ? `Watching ${gameName}` : "Spectating";
         coach.classList.remove("your-turn");
         sessionCard.classList.add("hidden");
@@ -305,7 +394,7 @@ function handleMessage(msg: ServerMessage) {
       }
       hideTableNote();
       controllerContainer.classList.remove("hidden");
-      gameLabel.textContent = gameName;
+      if (gameLabel.textContent !== gameName) gameLabel.textContent = gameName;
       inGame = true;
       sessionCard.classList.add("hidden");
       idle.classList.add("hidden");
@@ -315,14 +404,14 @@ function handleMessage(msg: ServerMessage) {
           : currentControllerType;
 
       // Re-render only when the layout type or its structure changed.
-      const signature = newType === currentControllerType
-        ? currentLayout.signature(controller)
-        : "";
-      if (newType !== currentControllerType || signature !== lastSignature) {
+      const layout = getLayout(newType);
+      const signature = layout.signature(controller);
+      if (newType !== currentControllerType || signature !== lastSignature || !controllerContainer.hasChildNodes()) {
         currentControllerType = newType;
-        currentLayout = getLayout(newType);
+        currentLayout = layout;
         lastSignature = signature;
         controllerContainer.innerHTML = "";
+        controllerContainer.scrollTop = 0;
         controllerContainer.dataset.layout = newType;
         currentLayout.render(controllerContainer, controller, sendInput);
       } else {
@@ -334,7 +423,8 @@ function handleMessage(msg: ServerMessage) {
         controller.isYourTurn === true ||
         controller.yourTime === true;
       coach.classList.toggle("your-turn", isTurn);
-      statusEl.textContent = statusFrom(controller);
+      const status = statusFrom(controller);
+      if (statusEl.textContent !== status) statusEl.textContent = status;
       renderSeatState(true);
       break;
     }
@@ -416,6 +506,7 @@ function hideTableNote(): void {
  * spectators and disappears for a player who left.
  */
 function renderSeatState(playing: boolean): void {
+  syncTableMenu(playing);
   const left = myPresence === "left";
   const spectating = !left && mySpectator && playing;
 
@@ -439,7 +530,7 @@ function renderSeatState(playing: boolean): void {
   reactionBar.classList.toggle("hidden", !canReact);
   reactionHint.classList.toggle("hidden", !canReact);
   leaveBtn.classList.toggle("hidden", !playerId || left);
-  if (canReact) renderReactionBar();
+  if (canReact && !reactionHint.textContent) renderReactionBar();
 }
 
 // --- Host controls (first phone) ---
@@ -451,8 +542,7 @@ function minimumFor(gameId: string | null): number {
 }
 
 /**
- * Show the host-only bar while a game runs. Not paused: Pause + End game.
- * Paused: Wait, Resume (locked below the game minimum) + End game.
+ * Only offer Wait or Resume during an automatic pause.
  */
 function renderHostControls(): void {
   const playing = roomStatus === "playing" && !!hostGameId;
@@ -462,7 +552,6 @@ function renderHostControls(): void {
 
   hostMinPlayers = minimumFor(hostGameId);
   const paused = roomPause !== null;
-  hostPauseBtn.classList.toggle("hidden", paused);
   hostWaitBtn.classList.toggle("hidden", !paused);
   hostResumeBtn.classList.toggle("hidden", !paused);
   const belowMinimum = hostMinPlayers > 0 && hostConnected < hostMinPlayers;
@@ -474,7 +563,7 @@ function renderHostControls(): void {
 function updateHostHint(): void {
   if (hostControls.classList.contains("hidden")) return;
   if (!roomPause) {
-    hostHint.textContent = "Host controls — the game pauses itself if a phone drops.";
+    hostHint.textContent = "";
     return;
   }
   const bits: string[] = [];
@@ -531,7 +620,6 @@ function getGames() {
   return catalog;
 }
 
-hostPauseBtn.addEventListener("click", () => void hostRequest("pause"));
 hostWaitBtn.addEventListener("click", () => void hostRequest("pause"));
 hostResumeBtn.addEventListener("click", () => void hostRequest("resume"));
 hostEndBtn.addEventListener("click", () => {
@@ -609,6 +697,7 @@ leaveBtn.addEventListener("click", () => {
   };
   ws.send(JSON.stringify(msg));
   myPresence = "left";
+  renderHostControls();
   syncRemote();
   statusEl.textContent = "You left the table";
   renderSeatState(inGame);
@@ -721,7 +810,10 @@ function escapeHtml(value: unknown): string {
 
 /** Human-readable status line from the controller state. */
 function statusFrom(controller: Record<string, unknown>): string {
-  if (typeof controller.info === "string" && controller.info) return controller.info;
+  if (typeof controller.info === "string" && controller.info) {
+    if (currentControllerType === "text" && controllerContainer.querySelector(".pad-prompt")?.textContent === controller.info) return "";
+    return controller.info;
+  }
   if (controller.spunOut === true) return "Spun out — wait for the car to recover";
   if (typeof controller.throttle === "boolean") {
     return controller.throttle ? "Throttle on — tap to release" : "Throttle off — tap to go";
@@ -738,7 +830,7 @@ function statusFrom(controller: Record<string, unknown>): string {
     const turnName = controller.turnName;
     if (typeof turnName === "string" && turnName) return `Waiting for ${turnName}…`;
   }
-  if (gameName) return `Playing ${gameName}`;
+  if (gameName) return "";
   return "Waiting for the host to start…";
 }
 
@@ -796,6 +888,7 @@ function sendJoin(rejoin = false) {
 }
 
 function sendInput(input: unknown) {
+  if (roomPause || controllerContainer.inert || !inGame || mySpectator) return;
   if (!playerId || ws.readyState !== WebSocket.OPEN || myPresence === "left") return;
   const msg: ClientMessage = {
     type: MESSAGE_TYPES.INPUT,

@@ -5,5 +5,5 @@
   "maxPlayers": 4,
   "controllerType": "aim",
   "description": "Flip your puck around the arena, hit the others off the edge, and stay alive. Best of three.",
-  "howTo": "Read the screen and follow the prompts."
+  "howTo": "Drag the stick to aim, set power and tap Fire before the shot clock runs out. Avoid the rim and hazards. Finish closest to the center."
 }

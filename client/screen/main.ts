@@ -15,6 +15,7 @@ import { RUMBLE_PRESETS } from "../../shared/rumble-presets.ts";
 import { SEATS, seatForIndex, type SeatIdentity } from "../../shared/seat-identity.ts";
 import { interludeCard, standingsMovement, type MovementDirection } from "../../shared/interlude.ts";
 import { createShelf, fetchGames, gameName, type GameManifestLite } from "./shelf.ts";
+import { drawPartyGame, hasPartyLayout } from "./kit/party.ts";
 import { createInvite } from "./invite.ts";
 import { participantCount, coverUrl } from "./library.ts";
 import { greeting } from "../assets/mascot/wave.ts";
@@ -1035,6 +1036,7 @@ function handleMessage(msg: ServerMessage) {
       type: "reaction";
       payload: { playerId: string; name: string; seat: SeatIdentity | null; id: string; emoji: string };
     };
+    greet();
     showReaction(m.payload);
   } else if (msg.type === MESSAGE_TYPES.ERROR) {
     const m = msg as ServerMessage & { type: "error"; payload: { code: string; message: string } };
@@ -1482,7 +1484,7 @@ function renderGame(): void {
   const height = canvas.height / dpr;
 
   // Start loading a renderer once; never re-enter the dynamic import per frame.
-  if (currentGameId && !rendererCache.has(currentGameId) && !rendererLoading.has(currentGameId)) {
+  if (currentGameId && !hasPartyLayout(currentGameId) && !rendererCache.has(currentGameId) && !rendererLoading.has(currentGameId)) {
     const gameId = currentGameId;
     rendererLoading.add(gameId);
     void loadCustomRenderer(gameId).finally(() => rendererLoading.delete(gameId));
@@ -1496,6 +1498,7 @@ function renderGame(): void {
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   try {
+    if (currentGameId && currentScreen && drawPartyGame(ctx, width, height, currentGameId, currentScreen)) return;
     if (fn && currentScreen !== null) {
       fn(ctx, width, height, currentScreen);
     } else {
@@ -1528,6 +1531,8 @@ function renderGame(): void {
  * Draw the ticker, waiting banner, caption and reveal flash from the current
  * screen state. A finished game is skipped so the victory screen stays clean.
  */
+const builtInScores = new Set(["bluff", "racing", "darts", "quiz", "mostlikely", "percentile", "writevote", "poker"]);
+
 function drawWatchLayer(width: number, height: number): void {
   const state = (currentScreen ?? {}) as Record<string, unknown>;
   const finished = state.finished === true;
@@ -1550,7 +1555,8 @@ function drawWatchLayer(width: number, height: number): void {
     now,
     reducedMotion: prefersReducedMotion,
   });
-  drawWatchOverlay(ctx, width, height, watchOverlay, now, prefersReducedMotion);
+  const hasScores = currentGameId && rendererCache.get(currentGameId) && builtInScores.has(currentGameId);
+  drawWatchOverlay(ctx, width, height, watchOverlay, now, prefersReducedMotion, !hasScores);
 }
 
 /** Continuous frame loop so particles, cards and victory screens animate smoothly. */

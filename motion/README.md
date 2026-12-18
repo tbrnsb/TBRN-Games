@@ -1,6 +1,6 @@
 # Lobby greeting
 
-The host wordmark reacts when the active count rises. The phone wordmark
+The host crab cheers when someone joins or sends a reaction. The phone crab
 reacts when a join succeeds. The same segment plays once on either screen.
 Rapid arrivals during playback share one greeting. The static crab remains
 visible while the sprite loads, if loading fails, and under reduced motion.
@@ -14,7 +14,8 @@ visible while the sprite loads, if loading fails, and under reduced motion.
   and last poses match. The runtime derives step count and length from the
   generated timeline. No loop or background timer runs while idle.
 
-Rebuild from the project root with Node 26 and the locked dependencies.
+Rebuild from the project root with Node 26, the locked dependencies and
+`rsvg-convert` from librsvg on your path.
 
 ```sh
 node scripts/build-mascot.mjs

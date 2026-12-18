@@ -126,6 +126,7 @@ const BUILD_MS = 90000;
 const VOTE_MS = 25000;
 const REVEAL_MS = 9000;
 const MAX_CHIP = 18;
+const BUILD_LIMITS = { minChips: 3, maxChips: 4, maxLinks: 2 };
 
 /** Standalone rounds; the catalog's `scale()` reports the same split. */
 const ROUNDS_SMALL_TABLE = 2;
@@ -195,9 +196,8 @@ export function composeAnswer(order: string[], pool: string[], tiles: FaTile[]):
     words.push(tile.text);
   }
 
-  if (chipIds.length < 3 || chipIds.length > 4) return fail;
-  if (connectors > 2) return fail;
-  if (words.length > 6) return fail;
+  if (chipIds.length < BUILD_LIMITS.minChips || chipIds.length > BUILD_LIMITS.maxChips) return fail;
+  if (connectors > BUILD_LIMITS.maxLinks) return fail;
   return { ok: true, text: words.join(" "), chipIds };
 }
 
@@ -501,14 +501,23 @@ const plugin: GamePlugin = {
 
     if (s.phase === "build") {
       const items = s.pools[index].map((id) => {
-        const tile = s.tiles.find((t) => t.id === id);
-        return { id, label: `${tile?.text ?? id}${id.startsWith("k:") ? " (link)" : ""}` };
+        const tile = s.tiles.find((t) => t.id === id) ?? CONNECTORS.find((t) => t.id === id);
+        return { id, label: tile?.text ?? id, link: tile?.author === -2 };
       });
       return {
         ...base,
         mode: "rank",
         controllerType: "rank",
-        rank: { items, order: [], submitLabel: "Submit answer", disabled: false, hasSubmitted: s.answers[index] !== null, min: 3, max: 6 },
+        rank: {
+          items,
+          order: s.build[index] ?? [],
+          submitLabel: "Submit answer",
+          disabled: false,
+          hasSubmitted: s.answers[index] !== null,
+          min: BUILD_LIMITS.minChips,
+          max: BUILD_LIMITS.maxChips + BUILD_LIMITS.maxLinks,
+          ...BUILD_LIMITS,
+        },
         info: "Tap 3-4 chips in order. Links are optional.",
       };
     }

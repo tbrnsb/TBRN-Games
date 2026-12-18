@@ -165,8 +165,10 @@ const plugin: GamePlugin = {
   onInput(instance: MostLikelyInstance, playerId: string, input: unknown): void {
     const state = instance.state; if (state.phase !== "voting") return;
     const voterIndex = instance.players.findIndex(p => p.id === playerId); if (voterIndex === -1) return;
-    const choice = input as { choice?: string }; if (!choice?.choice) return;
-    const targetIndex = parseInt(choice.choice); if (isNaN(targetIndex) || targetIndex < 0 || targetIndex >= instance.players.length) return;
+    const choice = (input as { choice?: unknown } | null)?.choice;
+    if (typeof choice !== "string" || !/^\d+$/.test(choice)) return;
+    const targetIndex = Number(choice);
+    if (targetIndex >= instance.players.length) return;
     if (!state.votes.has(state.currentPrompt)) state.votes.set(state.currentPrompt, new Map());
     // Voting for yourself is allowed, and a later pick replaces an earlier one
     // until the ballot closes.
@@ -183,8 +185,8 @@ const plugin: GamePlugin = {
     if (state.phase === "voting") { beginTally(state); return; }
     if (state.phase === "tally") { beginReveal(state, instance.players); return; }
     if (state.phase === "reveal") {
+      if (state.currentPrompt + 1 >= state.prompts.length) { state.phase = "finished"; return; }
       state.currentPrompt++;
-      if (state.currentPrompt >= state.prompts.length) { state.phase = "finished"; return; }
       beginVoting(state);
     }
   },

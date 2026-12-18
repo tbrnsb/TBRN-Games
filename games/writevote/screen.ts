@@ -1,6 +1,5 @@
 /**
  * Write & Vote — Premium Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * Privacy: responses are only present in the screen state at reveal time.
@@ -8,7 +7,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize,
-  drawSynthwaveBackground,
+  drawStageBackground,
   drawBentoCard, drawScoreboard,
   emitScoreBurst, updateParticles, drawParticles,
   createShake, triggerShake, applyShakeTransform,
@@ -83,7 +82,7 @@ export function renderWritevote(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -212,7 +211,7 @@ function drawPrompt(
 ): void {
   const { main } = layout(width, height, scale);
   const rect = { x: main.x, y: main.y, width: main.width, height: main.height * 0.28 };
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   ctx.font = `600 ${scaledSize(13, scale)}px ${fonts.body.family}`;
   ctx.fillStyle = colors.textMuted;
@@ -263,7 +262,7 @@ function drawPhasePanel(
     return;
   }
 
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.86)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
   const writing = state.phase === "writing";
   const count = writing ? state.responded : state.voted;
   const total = state.playerCount;
@@ -307,7 +306,7 @@ function drawResponses(
   scale: number,
   now: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   const responses = [...state.responses].sort((a, b) => b.votes - a.votes);
   const layout = voteLayout(responses.length);
@@ -340,7 +339,7 @@ function drawResponses(
       rect.width - scaledSize(24, scale),
       rowH,
       scaledSize(12, scale),
-      isTop ? "rgba(0,229,255,0.10)" : "rgba(11,8,32,0.72)",
+      isTop ? "rgba(133,202,255,0.10)" : "rgba(21,22,25,0.72)",
       isTop ? colors.cyan : "rgba(255,255,255,0.07)",
       isTop ? Math.max(1, scaledSize(2, scale)) : 1,
     );
@@ -443,7 +442,7 @@ function drawResponseGrid(
       cellW,
       cellH,
       scaledSize(12, scale),
-      isTop ? "rgba(0,229,255,0.10)" : "rgba(11,8,32,0.72)",
+      isTop ? "rgba(133,202,255,0.10)" : "rgba(21,22,25,0.72)",
       isTop ? colors.cyan : "rgba(255,255,255,0.07)",
       isTop ? Math.max(1, scaledSize(2, scale)) : 1,
     );

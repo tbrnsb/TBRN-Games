@@ -140,7 +140,7 @@ export function drawVictoryScreen(
   // Darken the playfield so the result reads instantly from across a room.
   if (screen.animations.background.alpha > 0) {
     ctx.save();
-    ctx.fillStyle = `rgba(11, 8, 32, ${Math.min(0.94, screen.animations.background.alpha)})`;
+    ctx.fillStyle = `rgba(21, 22, 25, ${Math.min(0.94, screen.animations.background.alpha)})`;
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
@@ -190,7 +190,7 @@ export function drawVictoryScreen(
     ctx.stroke();
 
     ctx.shadowColor = winnerColor;
-    ctx.shadowBlur = scaledSize(28, scale);
+    ctx.shadowBlur = 0;
 
     ctx.font = `700 ${scaledSize(18, scale)}px ${fonts.title.family}`;
     ctx.fillStyle = winnerColor;
@@ -219,7 +219,7 @@ export function drawVictoryScreen(
   const panelHeight = Math.min(panelBottom - panelTop, pad * 2 + contentRowH * rankings.length);
 
   ctx.globalAlpha = nameAnim.alpha;
-  ctx.fillStyle = "rgba(18,13,46,0.86)";
+  ctx.fillStyle = "rgba(35,37,40,0.96)";
   ctx.strokeStyle = colors.border;
   ctx.lineWidth = 1;
   roundRect(ctx, cardX, panelTop, cardWidth, panelHeight, scaledSize(18, scale));

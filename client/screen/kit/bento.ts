@@ -56,7 +56,7 @@ export interface CardOptions {
   stroke?: string;
   lineWidth?: number;
   radius?: number;
-  glow?: string; // accent color for active glow
+  glow?: string; // legacy name for the active outline
   padding?: number;
 }
 
@@ -81,22 +81,14 @@ export function drawBentoCard(
 
   ctx.save();
 
-  // Glow shadow for active cards
-  if (glow) {
-    ctx.shadowColor = glow;
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
-  }
-
   // Rounded rect
   roundRect(ctx, x, y, w, h, r);
   ctx.fillStyle = fill;
   ctx.fill();
 
   if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = glow ?? stroke;
+    ctx.lineWidth = glow ? Math.max(2, lineWidth) : lineWidth;
     ctx.stroke();
   }
 
@@ -172,14 +164,14 @@ export function drawScoreboard(
   const gap = scaledSize(8, scale);
   const available = rect.y + rect.height - padding - y;
   const maxEntry = scaledSize(76, scale);
-  const minEntry = scaledSize(36, scale);
+  const minEntry = 1;
   const entryHeight = Math.max(
     minEntry,
     Math.min(maxEntry, (available - gap * (entries.length - 1)) / entries.length),
   );
 
-  const nameSize = Math.max(scaledSize(13, scale), Math.min(scaledSize(24, scale), entryHeight * 0.32));
-  const scoreSize = Math.max(scaledSize(16, scale), Math.min(scaledSize(34, scale), entryHeight * 0.5));
+  const nameSize = Math.max(1, Math.min(scaledSize(28, scale), entryHeight * 0.43));
+  const scoreSize = Math.max(1, Math.min(scaledSize(36, scale), entryHeight * 0.54));
   const badgeSize = Math.min(scaledSize(32, scale), entryHeight * 0.62);
 
   for (let i = 0; i < entries.length; i++) {
@@ -212,7 +204,7 @@ export function drawScoreboard(
       ctx.fillStyle = color;
       roundRect(ctx, badgeX, badgeY, badgeSize, badgeSize, radius.chip);
       ctx.fill();
-      ctx.font = `700 ${Math.max(scaledSize(10, scale), badgeSize * 0.44)}px ${fonts.display.family}`;
+      ctx.font = `700 ${Math.max(1, badgeSize * 0.54)}px ${fonts.display.family}`;
       ctx.fillStyle = colors.bg0;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

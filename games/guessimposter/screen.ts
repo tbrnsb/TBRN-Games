@@ -13,7 +13,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize,
-  drawSynthwaveBackground,
+  drawStageBackground,
   drawBentoCard,
   emitConfetti, emitScoreBurst, updateParticles, drawParticles,
   createShake, triggerShake, applyShakeTransform,
@@ -174,7 +174,7 @@ export function renderGuessimposter(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -354,7 +354,7 @@ function drawHeader(
     pillW,
     pillH,
     pillH / 2,
-    "rgba(11,8,32,0.72)",
+    "rgba(21,22,25,0.72)",
     "rgba(255,255,255,0.14)",
     1,
   );
@@ -425,7 +425,7 @@ function drawRail(
 ): void {
   const mode = railMode(state);
   const rows = railRows(state);
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.9)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   const pad = scaledSize(16, scale);
   ctx.textAlign = "left";
@@ -550,7 +550,7 @@ function drawCountdown(
   state: ImposterScreenState,
   scale: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border, glow: colors.magenta });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border, glow: colors.magenta });
 
   const remaining = Math.max(0, state.countdownMs ?? 0);
   const total = 3000;
@@ -577,8 +577,6 @@ function drawCountdown(
   ctx.fillStyle = colors.text;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.shadowColor = colors.magenta;
-  ctx.shadowBlur = 30 * pop;
   ctx.fillText(String(step), 0, 0);
   ctx.restore();
 
@@ -606,7 +604,7 @@ function drawPeek(
   scale: number,
   now: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -649,7 +647,7 @@ function drawClueTurn(
   const turnRect = { ...rect, height: turnH };
   const feedRect = { x: rect.x, y: rect.y + turnH + gap, width: rect.width, height: rect.height - turnH - gap };
 
-  drawBentoCard(ctx, turnRect, { fill: "rgba(23,18,56,0.97)", stroke: colors.cyan, glow: colors.cyan });
+  drawBentoCard(ctx, turnRect, { fill: colors.surface, stroke: colors.cyan, glow: colors.cyan });
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -743,7 +741,7 @@ function drawClueFeed(
   state: ImposterScreenState,
   scale: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.9)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
   const pad = scaledSize(18, scale);
   const clues = currentClues(state);
   const latest = clues.length > 0 ? clues[clues.length - 1] : null;
@@ -816,7 +814,7 @@ function drawDiscussion(
     height: rect.height,
   };
 
-  drawBentoCard(ctx, timerRect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border, glow: colors.magenta });
+  drawBentoCard(ctx, timerRect, { fill: colors.surface, stroke: colors.border, glow: colors.magenta });
   const total = state.timerTotalMs && state.timerTotalMs > 0
     ? state.timerTotalMs
     : state.settings?.discussionMs ?? 90000;
@@ -850,7 +848,7 @@ function drawDiscussionClues(
   state: ImposterScreenState,
   scale: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.9)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
   const pad = scaledSize(16, scale);
   const clues = currentClues(state);
 
@@ -908,7 +906,7 @@ function drawVote(
   scale: number,
   now: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.94)", stroke: colors.border, glow: colors.magenta });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border, glow: colors.magenta });
   const cast = Math.max(0, Math.floor(state.vote?.cast ?? 0));
   const total = Math.max(1, Math.floor(state.vote?.total ?? state.playerCount));
   const done = cast >= total;
@@ -980,7 +978,7 @@ function drawVoteReveal(
   const elapsed = clamp(total - remaining, 0, total);
 
   drawBentoCard(ctx, rect, {
-    fill: "rgba(18,13,46,0.95)",
+    fill: colors.surface,
     stroke: reveal?.ejected ? colors.danger : colors.border,
     glow: reveal?.ejected ? colors.danger : colors.magenta,
   });
@@ -1136,7 +1134,7 @@ function drawBallotRow(
     width,
     height,
     scaledSize(8, scale),
-    "rgba(11,8,32,0.72)",
+    "rgba(21,22,25,0.72)",
     "rgba(255,255,255,0.06)",
     1,
   );
@@ -1191,7 +1189,7 @@ function drawFinalGuess(
   scale: number,
   now: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.danger, glow: colors.danger });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.danger, glow: colors.danger });
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1306,7 +1304,7 @@ function drawWordCard(
   scale: number,
   now: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "#171038", stroke: colors.magenta, glow: colors.magenta });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.magenta, glow: colors.magenta });
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1328,8 +1326,6 @@ function drawWordCard(
   ctx.scale(pulse, pulse);
   ctx.font = `700 ${size}px ${fonts.display.family}`;
   ctx.fillStyle = colors.text;
-  ctx.shadowColor = colors.magenta;
-  ctx.shadowBlur = scaledSize(24, scale);
   ctx.fillText(ellipsize(ctx, reveal.word, rect.width * 0.9), 0, 0);
   ctx.restore();
 
@@ -1402,7 +1398,7 @@ function drawWinnerRow(
       chipW,
       chipH,
       chipH / 2,
-      "rgba(11,8,32,0.6)",
+      "rgba(21,22,25,0.6)",
       "rgba(255,255,255,0.12)",
       1,
     );
@@ -1427,7 +1423,7 @@ function drawGuessGrid(
   guess: FinalGuessReveal,
   scale: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "#150F33", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
   const pad = scaledSize(12, scale);
 
   const verdict = guess.choice === null
@@ -1469,7 +1465,7 @@ function drawGuessGrid(
       cellW,
       cellH,
       scaledSize(8, scale),
-      isWord ? "rgba(61,255,162,0.16)" : picked ? "rgba(255,77,109,0.14)" : "rgba(11,8,32,0.7)",
+      isWord ? "rgba(135,233,170,0.16)" : picked ? "rgba(255,128,93,0.14)" : "rgba(21,22,25,0.7)",
       isWord ? colors.success : picked ? colors.danger : "rgba(255,255,255,0.07)",
       isWord ? Math.max(1, scaledSize(2, scale)) : 1,
     );
@@ -1492,7 +1488,7 @@ function drawGuessGrid(
 
     const textX = x + scaledSize(5, scale) + badgeSize + scaledSize(6, scale);
     ctx.font = `600 ${fontSize}px ${fonts.display.family}`;
-    ctx.fillStyle = isWord ? colors.text : picked ? "rgba(255,200,210,0.95)" : "rgba(245,243,255,0.82)";
+    ctx.fillStyle = isWord ? colors.text : picked ? "rgba(255,200,210,0.95)" : "rgba(246,244,233,0.82)";
     ctx.textAlign = "left";
     ctx.fillText(
       ellipsize(ctx, option, Math.max(scaledSize(20, scale), x + cellW - scaledSize(5, scale) - textX)),
@@ -1509,7 +1505,7 @@ function drawAtTheTable(
   state: ImposterScreenState,
   scale: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `700 ${scaledSize(40, scale)}px ${fonts.display.family}`;

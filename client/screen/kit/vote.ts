@@ -8,7 +8,7 @@
  */
 
 import { colors, fonts, radius, scaledSize } from "./theme.ts";
-import { clamp, drawRoundRect, hexToRgba, wrapText } from "./utils.ts";
+import { clamp, drawRoundRect, hexToRgba, fitLines } from "./utils.ts";
 import { voteLayout } from "../../../shared/vote-options.ts";
 
 export interface VoteOption {
@@ -108,7 +108,7 @@ export function drawVoteOptions(
         cellWidth,
         cellHeight,
         scaledSize(radius.card, scale),
-        selected ? hexToRgba(accent, 0.16) : "rgba(17,13,42,0.86)",
+        selected ? hexToRgba(accent, 0.16) : colors.surface,
         selected ? accent : colors.border,
         selected ? Math.max(2, scaledSize(2, scale)) : 1,
       );
@@ -133,18 +133,15 @@ export function drawVoteOptions(
       ctx.textBaseline = "middle";
       ctx.fillText(layout.letters[index] ?? "", badgeX + badgeSize / 2, badgeY + badgeSize / 2 + 1);
 
-      // Option text, vertically centred. Long answers get up to three lines;
-      // the card clips at the edge rather than overlapping its neighbours.
-      ctx.font = `600 ${fontPx}px ${fonts.display.family}`;
+      // Fit the full answer, including narrow ballot columns beside a drawing.
+      const { lines, leading } = fitLines(ctx, option.label, textMax,
+        cellHeight - scaledSize(12, scale), fontPx, fonts.display.family);
       ctx.fillStyle = colors.text;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      const lines = wrapText(ctx, option.label, textMax).slice(0, 3);
-      const lineHeight = fontPx * 1.12;
-      const blockHeight = lines.length * lineHeight;
-      const startY = y + cellHeight / 2 - blockHeight / 2 + lineHeight / 2;
+      const startY = y + cellHeight / 2 - (lines.length - 1) * leading / 2;
       lines.forEach((line, lineIndex) => {
-        ctx.fillText(line, badgeX + badgeSize + textGap, startY + lineIndex * lineHeight);
+        ctx.fillText(line, badgeX + badgeSize + textGap, startY + lineIndex * leading, textMax);
       });
 
       if (showVoteCounts && typeof option.votes === "number") {

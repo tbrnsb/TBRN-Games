@@ -337,3 +337,41 @@ export function deepClone<T>(obj: T): T {
 export function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
+/** Fit player-authored text in a fixed TV area, including long unbroken words. */
+export function fitLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  width: number,
+  height: number,
+  preferredSize: number,
+  family: string,
+): { size: number; leading: number; lines: string[] } {
+  let size = Math.max(1, Math.floor(preferredSize));
+  const floor = Math.min(size, Math.max(1, Math.floor(size * 0.48)));
+  while (true) {
+    ctx.font = `700 ${size}px ${family}`;
+    const leading = size * 1.14;
+    const lines = wrapText(ctx, text, width).flatMap(line => {
+      if (ctx.measureText(line).width <= width) return [line];
+      const pieces: string[] = [];
+      let piece = "";
+      for (const character of line) {
+        if (piece && ctx.measureText(piece + character).width > width) {
+          pieces.push(piece);
+          piece = "";
+        }
+        piece += character;
+      }
+      if (piece) pieces.push(piece);
+      return pieces;
+    });
+    const fits = lines.length * leading <= height;
+    if (fits) return { size, leading, lines };
+    if (size === floor) {
+      const limit = Math.max(1, Math.floor(height / leading));
+      if (lines.length > limit) lines.splice(limit - 1, lines.length, lines.slice(limit - 1).join(" "));
+      return { size, leading, lines };
+    }
+    size = Math.max(floor, Math.floor(size * 0.9));
+  }
+}

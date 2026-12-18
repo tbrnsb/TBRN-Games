@@ -5,5 +5,5 @@
   "maxPlayers": 8,
   "controllerType": "card-hand",
   "description": "Texas Hold'em poker with play chips. Laptop shows community cards, phones show hole cards and bet buttons.",
-  "howTo": "Play Texas Hold'em. The host sets the stack, you size your bets on the numpad."
+  "howTo": "Keep your two cards private. On your turn, fold, check or call. To raise, adjust the total with − and +, then tap Raise."
 }

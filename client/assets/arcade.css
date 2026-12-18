@@ -1,35 +1,44 @@
+@font-face {
+  font-family: Inter;
+  src: url("/assets/fonts/inter-latin-900-normal.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
-  --ink: #0e0f17;
-  --paper: #191b28;
-  --line: #303243;
-  --soft: #b0b3c9;
-  --pink: #ff6999;
-  --mint: #64ebc3;
-  --focus: #96deff;
-  --white: #f6f6ff;
+  --ink: #151619;
+  --paper: #232528;
+  --line: #3b3d40;
+  --soft: #bbbdba;
+  --accent: #d4fa56;
+  --pink: var(--accent);
+  --coral: #ff805d;
+  --gold: #ffcf58;
+  --mint: #76e0af;
+  --focus: #85caff;
+  --white: #f6f4e9;
   accent-color: var(--pink);
   caret-color: var(--pink);
 }
-* { scrollbar-width: thin; scrollbar-color: #484c68 transparent; }
-::selection { background: #ff9abc; color: var(--ink); }
+* { scrollbar-width: thin; scrollbar-color: #565a58 transparent; }
+::selection { background: #d4fa56; color: var(--ink); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: .28em;
-  font: 700 clamp(18px, 1.6vw, 28px) Orbitron, sans-serif;
-  letter-spacing: .02em;
+  gap: .16em;
+  font: 900 clamp(20px, 1.85vw, 30px)/1 Inter, sans-serif;
+  letter-spacing: -.04em;
   white-space: nowrap;
 }
-.logo b { color: var(--pink); }
+.logo b { color: var(--accent); font-weight: inherit; }
 .mascot {
   display: inline-block;
   width: min(2.25em, 48px);
   aspect-ratio: 6/5;
   margin-right: .23em;
   background: url("/assets/mascot/rest.png") 0 0 / 100% 100% no-repeat;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 .icon {
   width: 1.25em;
@@ -44,4 +53,14 @@
 @media (prefers-reduced-motion: reduce) {
   /* The screen already replaces moving reactions with a stationary fade. */
   :not(.reaction-float), *::after, *::before { animation-duration: 0.01ms !important; transition-duration: 0s !important; }
+}
+
+button, select { touch-action: manipulation; }
+button { transition: transform 110ms ease-out, background-color 140ms ease-out; }
+button:not(:disabled):active { transform: translateY(2px); }
+@media (hover:hover) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active { transform: none; }
 }

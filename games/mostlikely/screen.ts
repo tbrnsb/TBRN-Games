@@ -1,6 +1,5 @@
 /**
  * Most Likely To — Premium Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * Privacy: the server only sends vote counts during the reveal phase.
@@ -8,7 +7,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize,
-  drawSynthwaveBackground,
+  drawStageBackground,
   drawBentoCard, drawScoreboard,
   emitScoreBurst, updateParticles, drawParticles,
   createShake, triggerShake, applyShakeTransform,
@@ -70,7 +69,7 @@ export function renderMostlikely(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -199,7 +198,7 @@ function drawPrompt(
 ): void {
   const { main } = layout(width, height, scale);
   const rect = { x: main.x, y: main.y, width: main.width, height: main.height * 0.34 };
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -241,7 +240,7 @@ function drawBody(
   const { main, gap } = layout(width, height, scale);
   const top = main.y + main.height * 0.34 + gap;
   const rect = { x: main.x, y: top, width: main.width, height: main.height * 0.66 - gap };
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   if (state.phase === "tally") {
     drawTally(ctx, rect, state, scale, now);
@@ -280,7 +279,7 @@ function drawBody(
   chips.forEach((_p, i) => {
     const seat = seatForIndex(i);
     const w = widths[i];
-    drawRoundRect(ctx, x, y, w, chipH, chipH / 2, "rgba(11,8,32,0.65)", seat.color, 1);
+    drawRoundRect(ctx, x, y, w, chipH, chipH / 2, "rgba(21,22,25,0.65)", seat.color, 1);
     ctx.fillStyle = seat.color;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

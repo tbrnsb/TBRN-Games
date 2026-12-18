@@ -21,6 +21,7 @@
  */
 
 import { captionFor } from "../../shared/interlude.ts";
+import { editDrawing, type Stroke } from "../../server/drawing.ts";
 import { roundsOption } from "../../shared/game-options.ts";
 import { playerStatKey } from "../../shared/results.ts";
 import {
@@ -96,8 +97,6 @@ interface GamePlugin {
   results?(instance: GameInstance): GameResult;
 }
 
-interface ShirtStroke { points: Array<[number, number]>; color: string }
-
 type ShirtMode = "standalone" | "rumble";
 
 interface ShirtState {
@@ -107,7 +106,7 @@ interface ShirtState {
   /** Seats whose design is used this game. All seats outside a 5-8 Rumble. */
   designers: number[];
   phase: "draw" | "slogan" | "vote" | "reveal" | "finished";
-  designs: Array<ShirtStroke[] | null>;
+  designs: Array<Stroke[] | null>;
   slogans: Array<string | null>;
   /** Design seats that have tapped "done" in the current round. */
   done: boolean[];
@@ -281,7 +280,7 @@ function bumpStat(state: ShirtState, playerId: string | undefined, stat: "votesR
 function beginRound(instance: ShirtInstance, round: number): void {
   const s = instance.state;
   s.round = round;
-  s.designs = instance.players.map(() => null);
+  s.designs = instance.players.map(() => []);
   s.slogans = instance.players.map(() => null);
   s.done = instance.players.map(() => false);
   s.shirts = [];
@@ -421,21 +420,11 @@ const plugin: GamePlugin = {
     if (s.phase === "finished") return;
     const index = inst.players.findIndex((p) => p.id === playerId);
     if (index === -1) return;
-    const raw = input as { stroke?: { points?: unknown; color?: unknown }; action?: unknown; text?: unknown; choice?: unknown } | null;
+    const raw = input as { action?: unknown; text?: unknown; choice?: unknown } | null;
 
     if (s.phase === "draw") {
-      if (!isDesigner(s, index)) return;
-      if (raw?.stroke && Array.isArray(raw.stroke.points)) {
-        const points = (raw.stroke.points as unknown[])
-          .filter((pt): pt is [number, number] => Array.isArray(pt) && pt.length === 2 && typeof pt[0] === "number" && typeof pt[1] === "number")
-          .slice(0, 300)
-          .map(([x, y]) => [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))] as [number, number]);
-        if (points.length < 2) return;
-        if (!s.designs[index]) s.designs[index] = [];
-        s.designs[index].push({ points, color: typeof raw.stroke.color === "string" ? raw.stroke.color : "#111111" });
-        if (s.designs[index].length > 200) s.designs[index].shift();
-        return;
-      }
+      if (!isDesigner(s, index) || s.done[index]) return;
+      s.designs[index] = editDrawing(s.designs[index] ?? [], raw);
       if (raw?.action === "action") {
         if (!s.designs[index] || s.designs[index].length === 0) {
           s.designs[index] = [{ points: [[0.2, 0.5], [0.8, 0.5]], color: "#111111" }];
@@ -564,7 +553,9 @@ const plugin: GamePlugin = {
       if (s.done[index]) {
         return { ...base, mode: "wait", controllerType: "choice", options: [], info: "Design sent." };
       }
-      return { ...base, mode: "canvas", controllerType: "canvas", canvas: { prompt: "Design a t-shirt", color: "#111111", disabled: false } };
+      return { ...base, mode: "canvas", controllerType: "canvas", canvas: {
+        prompt: "Design a t-shirt", color: "#111111", disabled: false, strokes: s.designs[index] ?? [],
+      } };
     }
     if (s.phase === "slogan") {
       return { ...base, mode: "text", controllerType: "text", placeholder: "The slogan", maxLength: MAX_SLOGAN, hasSubmitted: s.slogans[index] !== null, info: "Write a short slogan" };

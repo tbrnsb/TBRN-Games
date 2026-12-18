@@ -10,5 +10,5 @@ anchor: fixed-body
 frame_policy: native
 target_fps: 16
 pixel_dimensions: 96x80
-quality_target: Pixel nearest-neighbor at 2x and 4x, under 4 KiB
+quality_target: Smooth illustrated edges at 2x, under 48 KiB
 reduced_motion: Static rest frame

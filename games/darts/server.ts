@@ -6,6 +6,7 @@
  */
 
 import { roundsOption } from "../../shared/game-options.ts";
+import { PLAYER_TIMEOUT_MS } from "../../shared/constants.js";
 
 // Types defined inline to avoid import issues with Node type stripping
 interface GameManifest {
@@ -41,6 +42,7 @@ interface Player {
   joinedAt: number;
   rejoinToken: string;
   connected: boolean;
+  presence?: "active" | "away" | "left";
   controllerType?: string;
 }
 
@@ -89,6 +91,7 @@ interface DartsState {
   lockedY: number | null;
   round: number;
   maxRounds: number;
+  awayMs: number[];
 }
 
 interface DartThrow {
@@ -203,6 +206,7 @@ const plugin: GamePlugin = {
       lockedY: null,
       round: 0,
       maxRounds: roundsOption(options) ?? MAX_ROUNDS,
+      awayMs: players.map(() => 0),
     };
     return {
       roomId: room.id,
@@ -242,6 +246,19 @@ const plugin: GamePlugin = {
 
     const delta = Number.isFinite(deltaMs) ? Math.min(Math.max(deltaMs, 0), 2000) : 0;
     if (delta <= 0) return;
+    // Darts has no turn timer. Keep the player's locked axis during a brief
+    // reconnect, then pass without inventing throws or losing their score.
+    instance.players.forEach((player, seat) => {
+      state.awayMs[seat] = player.connected === false ? state.awayMs[seat] + delta : 0;
+    });
+    const current = instance.players[state.currentPlayer];
+    if (current.connected === false) {
+      if (current.presence === "left" || state.awayMs[state.currentPlayer] >= PLAYER_TIMEOUT_MS) {
+        advanceTurn(state, instance.players.length);
+        resetAim(state);
+      }
+      return;
+    }
     const step = delta / AIM_SWEEP_MS;
 
     // Only the axis being aimed moves; the locked axis stays where it was.
@@ -303,7 +320,9 @@ const plugin: GamePlugin = {
         readOnly: true,
         hint: isCurrent
           ? `${3 - state.turn} darts left · ${state.phase === "aimX" ? "lock the X marker" : "lock the Y marker"}`
-          : `Waiting for ${turnName}`,
+          : instance.players[state.currentPlayer]?.connected === false
+            ? `Waiting for ${turnName} to reconnect`
+            : `Waiting for ${turnName}`,
       },
       yourScore: state.scores[playerIndex] ?? 0,
       yourTurn: isCurrent,
@@ -337,19 +356,18 @@ function resolveThrow(state: DartsState, playerCount: number, playerIndex: numbe
     return;
   }
 
-  if (state.turn >= 3) {
-    state.turn = 0;
-    state.currentPlayer = (state.currentPlayer + 1) % playerCount;
-    if (state.currentPlayer === 0) {
-      state.round++;
-      if (state.round >= state.maxRounds) {
-        // Nobody checked out in time: lowest score wins, so a cold game ends.
-        state.finished = true;
-        let best = Infinity;
-        let winnerIndex = 0;
-        state.scores.forEach((s, i) => { if (s < best) { best = s; winnerIndex = i; } });
-        state.winner = winnerIndex;
-      }
+  if (state.turn >= 3) advanceTurn(state, playerCount);
+}
+
+function advanceTurn(state: DartsState, playerCount: number): void {
+  state.turn = 0;
+  state.currentPlayer = (state.currentPlayer + 1) % playerCount;
+  if (state.currentPlayer === 0) {
+    state.round++;
+    if (state.round >= state.maxRounds) {
+      // Nobody checked out in time: lowest score wins, so a cold game ends.
+      state.finished = true;
+      state.winner = state.scores.indexOf(Math.min(...state.scores));
     }
   }
 }

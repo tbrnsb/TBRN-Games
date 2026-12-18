@@ -45,7 +45,9 @@ export function createShelf(storage: SettingsStorage | null, select: (g: GameMan
     const list = visible();
     document.getElementById("gameCount")!.textContent = String(games.length);
     for (const tab of tabs) tab.setAttribute("aria-pressed", String(mode === tab.dataset.mode));
-    const tiles = list.map(game => {
+    const phone = picker.closest("#library") !== null;
+    const eagerCount = phone ? 6 : matchMedia("(max-width: 480px)").matches ? 2 : 6;
+    const tiles = list.map((game, index) => {
       const { id, minPlayers, maxPlayers } = game;
       const entry = GAME_CATALOG[id];
       const name = gameName(game);
@@ -56,7 +58,7 @@ export function createShelf(storage: SettingsStorage | null, select: (g: GameMan
       tile.dataset.game = id;
       tile.setAttribute("aria-haspopup", "dialog");
       tile.innerHTML = `
-        <span class="art"><img loading="lazy" alt=""></span>
+        <span class="art"><img width="960" height="464" decoding="async" alt=""></span>
         <span class="name"></span>
         <span class="meta">
           <span>${icon("players")}${minPlayers}–${maxPlayers} players</span>
@@ -64,7 +66,11 @@ export function createShelf(storage: SettingsStorage | null, select: (g: GameMan
           ${gameAvailability(game, n) ? "" : '<span class="ready">Ready</span>'}
         </span>`;
       tile.querySelector(".name")!.textContent = name;
-      tile.querySelector("img")!.src = coverUrl(id);
+      const cover = tile.querySelector("img")!;
+      if (index >= eagerCount) cover.loading = "lazy";
+      cover.sizes = phone ? "100px" : "(max-width: 480px) 94vw, (max-width: 760px) 46vw, (max-width: 1120px) 32vw, 23vw";
+      cover.srcset = `/assets/covers/small/${encodeURIComponent(id)}.webp 600w, ${coverUrl(id)} 960w`;
+      cover.src = coverUrl(id);
       tile.addEventListener("click", () => {
         select(game);
         // When a roster update replaces the opener, the browser cannot
@@ -117,6 +123,29 @@ export function createShelf(storage: SettingsStorage | null, select: (g: GameMan
     }
   }
 
+  // Use physical tile positions so the keyboard follows the responsive grid.
+  picker.addEventListener("keydown", event => {
+    if (!(event.target instanceof HTMLButtonElement) || !event.target.dataset.game) return;
+    const tiles = Array.from(picker.querySelectorAll<HTMLButtonElement>("[data-game]"));
+    const i = tiles.indexOf(event.target);
+    const nextRow = tiles.findIndex(tile => tile.getBoundingClientRect().top > tiles[0].getBoundingClientRect().top + 2);
+    const columns = nextRow === -1 ? tiles.length : nextRow;
+    const jumps: Record<string, number> = {
+      ArrowUp: i - columns, ArrowDown: i + columns, ArrowLeft: i - 1,
+      ArrowRight: i + 1, Home: 0, End: tiles.length - 1,
+    };
+    if (!Object.hasOwn(jumps, event.key)) return;
+    event.preventDefault();
+    tiles[jumps[event.key]]?.focus();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable]")) return;
+    if (!search.getClientRects().length || preview.open || document.querySelector("dialog[open]:not(#library)")) return;
+    event.preventDefault();
+    search.focus();
+    search.select();
+  });
   for (const tab of tabs) tab.onclick = () => { mode = tab.dataset.mode!; render(true); };
   search.oninput = kind.onchange = () => render(true);
   document.getElementById("shuffle")!.onclick = () => {

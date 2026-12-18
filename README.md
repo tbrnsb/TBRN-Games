@@ -2,7 +2,7 @@
 
 Party games for a room full of phones. One laptop runs the server and the shared screen. Everyone else joins from their browser over Wi-Fi. No app to install, no accounts, no cloud.
 
-[What changed](CHANGES.md) · [Phone preview](CONTROLLER.webp) · [Host phone preview](REMOTE.webp) · [Artwork credits](CREDITS.md)
+[What changed](CHANGES.md) · [Gamepads](GAMEPADS.webp) · [TV gameplay](PLAY.webp) · [Join screen](CONTROLLER.webp) · [Host phone preview](REMOTE.webp) · [Cover gallery](COVERS.webp) · [Artwork credits](CREDITS.md)
 
 ![TBRN Games host library with an example room](PREVIEW.webp)
 
@@ -39,13 +39,21 @@ The first phone to join is the host. Keep the TV screen open and tap **Choose a 
 
 If the QR points to the wrong network, select the phone network in TV settings. Click the address beneath the room code to copy the full invite. The preview above uses a sample room. Scan the code on your live screen.
 
+On the laptop, press `/` to search. Focus a game and use the arrow keys to move between covers. Home and End jump to the first and last results.
+
+## Phone controls
+
+![Quiz, Darts, Slingshot Arena, Drawful, Texas Hold’em and Tap Race on phones](GAMEPADS.webp)
+
+Use **Game menu** for instructions, reactions, host controls and leaving the table. Turn on button vibration there if your browser supports it. In drawing games, choose an ink color and brush size, undo a stroke or clear the page. Your saved strokes return when you reconnect.
+
 ## Royal Rumble
 
-Pick one of five preset playlists and the platform builds the night. The host screen shows the playlist, the next game, and a live points table. Each game awards placement points, the last game pays double, and the finale crowns a champion with awards drawn from the night's stats. The host can pause, swap a game, skip a game, or end the night early.
+Pick one of five preset playlists and the platform builds the night. The host screen shows the playlist, the next game, and a live points table. Each game awards placement points, the last game pays double, and the finale crowns a champion with awards drawn from the night's stats. The host can swap a game, skip a game or end the night early.
 
 ## Phones and reconnects
 
-Phones join by QR or room code. A dropped phone keeps its seat and can rejoin with the same link. Someone who joins mid-game watches as a spectator and plays from the next round. Players can leave without losing their Rumble points.
+Phones join by QR or room code. A dropped phone keeps its seat and can rejoin with the same link. Someone who joins mid-game watches as a spectator and plays from the next round. Players can leave without losing their Rumble points. When too few active players remain, play pauses automatically. The host can extend the wait. Play resumes once enough players return.
 
 ## HTTPS (optional)
 

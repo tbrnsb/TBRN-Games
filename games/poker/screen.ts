@@ -1,6 +1,5 @@
 /**
  * Poker — Texas Hold'em Premium Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * Spectator view: community cards, pot, seats, bets, phase and turn timer.
@@ -11,7 +10,7 @@ import {
   // Theme
   colors, fonts, scaleForViewport, scaledSize,
   // Background
-  drawSynthwaveBackground,
+  drawStageBackground,
   // Bento
   // Particles
   emitScoreBurst, updateParticles, drawParticles,
@@ -102,7 +101,7 @@ export function renderPoker(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -298,20 +297,16 @@ function drawTable(
 
   // Felt
   ctx.save();
-  const felt = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(feltRX, feltRY));
-  felt.addColorStop(0, "#2A1A5C");
-  felt.addColorStop(0.72, "#18103C");
-  felt.addColorStop(1, "#0E0A26");
-  ctx.fillStyle = felt;
+  ctx.fillStyle = "#174838";
   ctx.beginPath();
   ctx.ellipse(cx, cy, feltRX, feltRY, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = "rgba(255,46,151,0.45)";
+  ctx.strokeStyle = "#719D7F";
   ctx.lineWidth = Math.max(1, scaledSize(2, scale));
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(0,229,255,0.10)";
+  ctx.strokeStyle = "rgba(246,244,233,0.14)";
   ctx.lineWidth = Math.max(1, scaledSize(8, scale));
   ctx.beginPath();
   ctx.ellipse(cx, cy, feltRX - scaledSize(12, scale), feltRY - scaledSize(12, scale), 0, 0, Math.PI * 2);
@@ -356,8 +351,8 @@ function drawTable(
       potY - scaledSize(22, scale),
       potW,
       scaledSize(44, scale),
-      "rgba(11,8,32,0.72)",
-      "rgba(255,179,71,0.5)",
+      "rgba(21,22,25,0.72)",
+      "rgba(255,207,88,0.5)",
       Math.max(1, scaledSize(2, scale)),
     );
     ctx.textAlign = "center";
@@ -455,8 +450,8 @@ function drawPotRows(
         y,
         cell.width,
         height,
-        "rgba(11,8,32,0.78)",
-        "rgba(255,179,71,0.5)",
+        "rgba(21,22,25,0.78)",
+        "rgba(255,207,88,0.5)",
         Math.max(1, scaledSize(1.5, scale)),
       );
       ctx.textAlign = "center";
@@ -534,21 +529,11 @@ function drawSeat(
     w,
     h,
     scaledSize(16, scale),
-    "rgba(18,13,46,0.92)",
+    colors.surface,
     isTurn ? color : isWinner ? colors.success : "rgba(255,255,255,0.10)",
-    isTurn || isWinner ? Math.max(1, scaledSize(2, scale)) : 1,
+    isTurn || isWinner ? Math.max(2, scaledSize(4, scale)) : 1,
   );
 
-  // Turn glow
-  if (isTurn) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 22;
-    drawRoundRect(ctx, left, top, w, h, scaledSize(16, scale));
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-  }
 
   // Name
   ctx.textAlign = "left";
@@ -649,10 +634,10 @@ function drawCard(
   mini = false,
 ): void {
   const red = card.suit === "hearts" || card.suit === "diamonds";
-  const ink = red ? "#D6204E" : "#1B1545";
+  const ink = red ? "#D6204E" : colors.bg0;
 
   ctx.save();
-  drawRoundRect(ctx, x, y, w, h, scaledSize(8, scale), "#F5F3FF", "rgba(255,255,255,0.35)", 1);
+  drawRoundRect(ctx, x, y, w, h, scaledSize(8, scale), colors.text, "rgba(255,255,255,0.35)", 1);
 
   const suit = suitGlyph(card.suit);
   const rankSize = Math.max(scaledSize(mini ? 12 : 22, scale), w * (mini ? 0.34 : 0.24));

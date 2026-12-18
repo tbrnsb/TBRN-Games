@@ -1,6 +1,5 @@
 /**
  * Bluff — Premium Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * Privacy: the server only sends `answers` at reveal time. This renderer
@@ -9,7 +8,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize,
-  drawSynthwaveBackground,
+  drawStageBackground,
   drawBentoCard, drawScoreboard,
   emitScoreBurst, updateParticles, drawParticles,
   createShake, triggerShake, applyShakeTransform,
@@ -88,7 +87,7 @@ export function renderBluff(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -218,7 +217,7 @@ function drawPrompt(
 ): void {
   const { main } = layout(width, height, scale);
   const rect = { x: main.x, y: main.y, width: main.width, height: main.height * 0.3 };
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   ctx.font = `600 ${scaledSize(13, scale)}px ${fonts.body.family}`;
   ctx.fillStyle = colors.textMuted;
@@ -274,7 +273,7 @@ function drawPhasePanel(
     return;
   }
 
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.86)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   const writing = state.phase === "writing";
   const count = writing ? state.submitted : state.voted;
@@ -319,7 +318,7 @@ function drawAnswers(
   scale: number,
   now: number,
 ): void {
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   const answers = [...state.answers].sort((a, b) => Number(b.isReal) - Number(a.isReal) || b.votes - a.votes);
   const layout = voteLayout(answers.length);
@@ -358,7 +357,7 @@ function drawAnswerList(
       rect.width - scaledSize(24, scale),
       rowH,
       scaledSize(12, scale),
-      answer.isReal ? "rgba(61,255,162,0.14)" : "rgba(11,8,32,0.72)",
+      answer.isReal ? "rgba(135,233,170,0.14)" : "rgba(21,22,25,0.72)",
       answer.isReal ? colors.success : "rgba(255,255,255,0.07)",
       answer.isReal ? Math.max(1, scaledSize(2, scale)) : 1,
     );
@@ -387,7 +386,7 @@ function drawAnswerList(
 
     const textSize = Math.max(scaledSize(20, scale), Math.min(scaledSize(30, scale), rowH * 0.34));
     ctx.font = `600 ${textSize}px ${fonts.display.family}`;
-    ctx.fillStyle = answer.isReal ? colors.text : "rgba(245,243,255,0.9)";
+    ctx.fillStyle = answer.isReal ? colors.text : "rgba(246,244,233,0.9)";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const lines = wrap(ctx, answer.text, rect.width - scaledSize(70, scale));
@@ -456,7 +455,7 @@ function drawAnswerGrid(
       cellW,
       cellH,
       scaledSize(12, scale),
-      answer.isReal ? "rgba(61,255,162,0.14)" : "rgba(11,8,32,0.72)",
+      answer.isReal ? "rgba(135,233,170,0.14)" : "rgba(21,22,25,0.72)",
       answer.isReal ? colors.success : "rgba(255,255,255,0.07)",
       answer.isReal ? Math.max(1, scaledSize(2, scale)) : 1,
     );
@@ -495,7 +494,7 @@ function drawAnswerGrid(
     );
 
     ctx.font = `600 ${fontPx}px ${fonts.display.family}`;
-    ctx.fillStyle = answer.isReal ? colors.text : "rgba(245,243,255,0.9)";
+    ctx.fillStyle = answer.isReal ? colors.text : "rgba(246,244,233,0.9)";
     const lines = wrap(ctx, answer.text, textW).slice(0, 2);
     const lh = fontPx * 1.08;
     const startY = y + cellH * 0.58;

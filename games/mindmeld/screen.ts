@@ -1,6 +1,5 @@
 /**
  * Mind Meld — Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * The TV shows the category while phones answer, then a reveal grid with one
@@ -11,7 +10,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize, getPlayerColor,
-  drawSynthwaveBackground, drawBentoCard, wrapText,
+  drawStageBackground, drawBentoCard, wrapText,
 } from "../../client/screen/kit/index.ts";
 import { seatForIndex } from "../../shared/seat-identity.ts";
 
@@ -58,7 +57,7 @@ export function renderMindmeld(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
 

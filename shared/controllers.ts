@@ -68,6 +68,42 @@ function labelsOf(state: unknown): Record<string, string> {
   return {};
 }
 
+/** Time-critical keys fire on contact. Keyboard and assistive clicks use the
+ * native button activation path, without also firing the synthetic touch click. */
+function pressKey(button: HTMLButtonElement | null, activate: () => void): void {
+  if (!button) return;
+  button.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || button.disabled) return;
+    activate();
+  });
+  button.addEventListener("click", e => {
+    if (e.detail === 0 && !button.disabled) activate();
+  });
+  button.addEventListener("keydown", e => {
+    if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+  });
+}
+
+function arrow(direction: string): string {
+  return `<svg class="direction ${direction}" viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M5 18 16 7l11 11M16 7v19" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+/** Only display fields present in this player's controller payload. */
+function promptText(state: unknown): string {
+  const s = recordOf(state);
+  const text = recordOf(s.question).text ?? s.prompt;
+  if (typeof text === "string" && text && text !== s.info) return text;
+  if (s.controllerType === "text" && typeof s.info === "string" && !s.hasSubmitted) return s.info;
+  return "";
+}
+
+function promptBlock(state: unknown): string {
+  const text = promptText(state);
+  return text ? `<h2 class="pad-prompt">${escapeHtml(text)}</h2>` : "";
+}
+
 // --- One Button ---
 export function createOneButtonLayout(): ControllerLayout {
   return {
@@ -80,9 +116,7 @@ export function createOneButtonLayout(): ControllerLayout {
           <span class="btn-count" id="tapCount"></span>
         </button>
       `;
-      const btn = container.querySelector(".btn-one")!;
-      btn.addEventListener("click", () => onInput({ tap: true }));
-      btn.addEventListener("touchstart", (e) => { e.preventDefault(); onInput({ tap: true }); }, { passive: false });
+      pressKey(container.querySelector<HTMLButtonElement>(".btn-one"), () => onInput({ tap: true }));
       this.update(container, state);
     },
     update(container, state) {
@@ -110,13 +144,12 @@ export function createLeftRightLayout(): ControllerLayout {
       const right = escapeHtml(labels.right ?? "Right");
       container.innerHTML = `
         <div class="lr-row">
-          <button class="btn-lr left" data-input="left">${left}</button>
-          <button class="btn-lr right" data-input="right">${right}</button>
+          <button class="btn-lr left" data-input="left">${arrow("left")}${left}</button>
+          <button class="btn-lr right" data-input="right">${arrow("right")}${right}</button>
         </div>
       `;
       container.querySelectorAll<HTMLButtonElement>(".btn-lr").forEach(btn => {
-        btn.addEventListener("click", () => onInput({ move: btn.dataset.input }));
-        btn.addEventListener("touchstart", (e) => { e.preventDefault(); onInput({ move: btn.dataset.input }); }, { passive: false });
+        pressKey(btn, () => onInput({ move: btn.dataset.input }));
       });
     },
     update(container, state) {
@@ -139,19 +172,17 @@ export function createDpadLayout(): ControllerLayout {
     type: "dpad",
     render(container, state, onInput) {
       const labels = labelsOf(state);
-      const glyphs: Record<string, string> = { up: "▲", down: "▼", left: "◀", right: "▶" };
       const dirs = ["up", "left", "right", "down"] as const;
       container.innerHTML = `
         <div class="dpad">
           ${dirs.map((dir) => {
             const caption = labels[dir];
-            return `<button class="dpad-btn ${dir}" data-input="${dir}"><span class="glyph">${glyphs[dir]}</span>${caption ? `<span class="cap">${escapeHtml(caption)}</span>` : ""}</button>`;
+            return `<button class="dpad-btn ${dir}" data-input="${dir}" aria-label="${escapeHtml(caption || dir)}">${arrow(dir)}${caption ? `<span class="cap">${escapeHtml(caption)}</span>` : ""}</button>`;
           }).join("")}
         </div>
       `;
       container.querySelectorAll<HTMLButtonElement>(".dpad-btn").forEach(btn => {
-        btn.addEventListener("click", () => onInput({ move: btn.dataset.input }));
-        btn.addEventListener("touchstart", (e) => { e.preventDefault(); onInput({ move: btn.dataset.input }); }, { passive: false });
+        pressKey(btn, () => onInput({ move: btn.dataset.input }));
       });
     },
     update(_container, _state) {},
@@ -167,39 +198,40 @@ export function createTextLayout(): ControllerLayout {
   return {
     type: "text",
     render(container, state, onInput) {
-      const placeholder = state && typeof state === "object" && "placeholder" in state
-        ? String((state as { placeholder: string }).placeholder)
-        : "Type your answer...";
-      // Games may cap the field (short answers, chips). Default stays generous.
-      const maxLength = state && typeof state === "object" && "maxLength" in state
-        ? Math.min(280, Math.max(1, Math.floor(Number((state as { maxLength: unknown }).maxLength) || 200)))
-        : 200;
+      const s = recordOf(state);
+      const hint = typeof s.placeholder === "string" && s.placeholder !== s.info ? s.placeholder : "Your answer";
+      const maxLength = Math.min(280, Math.max(1, Math.floor(Number(s.maxLength) || 200)));
+      const editable = s.phase === "writing" && (typeof s.yourResponse === "string" || typeof s.yourAnswer === "string");
+      const saved = editable ? String(s.yourResponse ?? s.yourAnswer) : "";
+      if (s.hasSubmitted === true && !editable) {
+        container.innerHTML = `<div class="pad-receipt" role="status">${checkMark()}<strong>Answer sent</strong></div>`;
+        return;
+      }
       container.innerHTML = `
         <div class="text-input">
-          <textarea id="textArea" placeholder="${escapeHtml(placeholder)}" maxlength="${maxLength}"></textarea>
-          <button id="textSubmit" class="primary">Submit</button>
-          <div class="char-count"><span id="charCount">0</span>/${maxLength}</div>
-        </div>
-      `;
-      const textarea = container.querySelector("#textArea") as HTMLTextAreaElement;
+          ${promptBlock(state)}
+          <textarea id="textArea" rows="3" aria-label="${escapeHtml(hint)}" placeholder="${escapeHtml(hint)}" maxlength="${maxLength}" enterkeyhint="send"></textarea>
+          <div class="char-count"><span id="charCount">0</span> / ${maxLength}</div>
+          <button id="textSubmit" class="primary" disabled>${editable ? "Update answer" : "Send answer"}</button>
+        </div>`;
+      const textarea = container.querySelector<HTMLTextAreaElement>("#textArea")!;
       const submit = container.querySelector<HTMLButtonElement>("#textSubmit")!;
       const charCount = container.querySelector("#charCount")!;
-
-      textarea.addEventListener("input", () => {
+      const updateDraft = () => {
         charCount.textContent = String(textarea.value.length);
-      });
-
+        submit.disabled = !textarea.value.trim() || textarea.value.trim() === saved;
+      };
+      textarea.value = saved;
+      updateDraft();
+      textarea.addEventListener("input", updateDraft);
       submit.addEventListener("click", () => {
-        const text = textarea.value.trim();
-        if (text) {
-          onInput({ text });
-          textarea.value = "";
-          charCount.textContent = "0";
-        }
+        if (submit.disabled) return;
+        onInput({ text: textarea.value.trim() });
+        textarea.value = "";
+        updateDraft();
       });
-
       textarea.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           submit.click();
         }
@@ -207,15 +239,14 @@ export function createTextLayout(): ControllerLayout {
     },
     update(_container, _state) {},
     signature(state) {
-      const placeholder = state && typeof state === "object" && "placeholder" in state
-        ? String((state as { placeholder: unknown }).placeholder)
-        : "Type your answer...";
-      const maxLength = state && typeof state === "object" && "maxLength" in state
-        ? String((state as { maxLength: unknown }).maxLength)
-        : "200";
-      return `text:${placeholder}:${maxLength}`;
+      const s = recordOf(state);
+      return JSON.stringify(["text", s.round, s.placeholder, s.maxLength, promptText(state), s.hasSubmitted, s.yourResponse, s.yourAnswer]);
     },
   };
+}
+
+function checkMark(): string {
+  return '<svg viewBox="0 0 24 24" class="key-check" aria-hidden="true"><path d="m4 13 5 5L20 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 
 // --- Choice/Vote ---
@@ -235,6 +266,7 @@ export function choiceDisabled(state: unknown): boolean {
   // Voting games may keep the ballot open after the first pick so a player can
   // change their mind until everyone has voted. Honour the server's flag
   // rather than inventing a rule on the phone.
+  if (s.finished || s.phase === "reveal" || s.phase === "tally" || s.phase === "waiting") return true;
   if (s.canChangeVote === true) return false;
   const turn =
     typeof s.yourTurn === "boolean" ? s.yourTurn
@@ -244,58 +276,104 @@ export function choiceDisabled(state: unknown): boolean {
   return turn === false || answered;
 }
 
+interface Choice { id: string; label: string; selected?: boolean }
+
+function choicesOf(state: unknown): Choice[] {
+  const options = recordOf(state).options;
+  return Array.isArray(options) ? options as Choice[] : [];
+}
+
+function updateClock(container: HTMLElement, state: unknown): void {
+  const s = recordOf(state);
+  const clock = container.querySelector<HTMLTimeElement>(".pad-clock");
+  if (!clock || typeof s.timeLeft !== "number") return;
+  const seconds = Math.max(0, Math.ceil(s.timeLeft / 1000));
+  const text = seconds + "s";
+  if (clock.textContent === text) return;
+  clock.textContent = text;
+  clock.classList.toggle("urgent", seconds <= 5);
+  clock.dateTime = "PT" + seconds + "S";
+}
+
 export function createChoiceLayout(): ControllerLayout {
+  // Some ballots report only hasVoted. Retain the local highlight across
+  // the subsequent server lock without carrying a vote into another round.
+  const lastPick = new WeakMap<HTMLElement, { ballot: string; id: string }>();
   return {
     type: "choice",
     render(container, state, onInput) {
-      const options = state && typeof state === "object" && "options" in state
-        ? (state as { options: Array<{ id: string; label: string }> }).options
-        : [];
+      const s = recordOf(state);
+      const options = choicesOf(state);
       const disabled = choiceDisabled(state);
-      const compact = options.length > 8 && options.every((o) => o.label.length <= 2);
-      // 7+ real vote options get the TV-matching letter badges and a dense
-      // two-column phone grid. Single-character keypads (Hangman-style) keep
-      // the existing compact auto-fill grid.
-      const twoColumn = !compact && options.length >= 7;
-      const layoutClass = compact
-        ? "choices choices-grid"
-        : twoColumn
-          ? "choices two-column"
-          : "choices";
+      const compact = options.length > 8 && options.every(o => o.label.length <= 2);
+      const quiz = typeof recordOf(s.question).text === "string";
+      const twoColumn = !compact && (options.length >= 7 || (quiz && options.length === 4 && options.every(o => o.label.length <= 35)));
+      const ballot = JSON.stringify([s.round, s.currentPrompt, promptText(state), options.map(o => o.id + "|" + o.label)]);
+      const previous = lastPick.get(container);
+      if (!s.hasVoted || previous?.ballot !== ballot) lastPick.delete(container);
+      const picked = options.find(o => o.selected)?.id ?? lastPick.get(container)?.id;
+      const correct = typeof s.correctAnswer === "string" ? s.correctAnswer : null;
+      const feedback = correct !== null ? (picked === correct ? "Correct!" : picked ? "Not quite" : "Time’s up") : "";
+      if (!options.length) {
+        const answer = typeof s.realAnswer === "string" ? s.realAnswer : "";
+        container.innerHTML = `<div class="pad-standby">
+          ${answer ? `<strong>${escapeHtml(answer)}</strong>` : `<svg viewBox="0 0 96 78" aria-hidden="true">
+            <rect x="8" y="8" width="80" height="50" rx="9" fill="none" stroke="currentColor" stroke-width="5"/>
+            <path d="M34 70h28M48 58v12" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+            <path d="M39 21v24l21-12Z" fill="currentColor"/>
+          </svg>`}
+          <p>${answer ? "The real answer" : "Watch the TV"}</p>
+        </div>`;
+        return;
+      }
+      const classes = ["choices", compact ? "choices-grid" : "", twoColumn ? "two-column" : "", quiz ? "quiz-keys" : ""];
       container.innerHTML = `
-        <div class="${layoutClass}">
-          ${options.map((opt, index) => `
-            <button class="choice-btn" data-id="${escapeHtml(opt.id)}" ${disabled ? "disabled" : ""}>${twoColumn ? `<span class="choice-letter" aria-hidden="true">${optionLetter(index)}</span>` : ""}${escapeHtml(opt.label)}</button>
-          `).join("")}
+        ${quiz ? `<div class="quiz-score"><span>${typeof s.yourScore === "number" ? s.yourScore : 0} pts</span>${s.phase === "question" ? '<time class="pad-clock"></time>' : ""}</div>` : ""}
+        ${promptBlock(state)}
+        <div class="${classes.filter(Boolean).join(" ")}">
+          ${options.map((opt, index) => {
+            const selected = opt.id === picked;
+            const right = correct === opt.id;
+            // Other ballots may omit a player's own entry, shifting the TV order.
+            const badge = quiz && !compact && options.length > 1
+              ? `<span class="choice-letter" aria-hidden="true">${right ? checkMark() : optionLetter(index)}</span>` : "";
+            return `<button class="choice-btn${selected ? " selected" : ""}${right ? " correct" : ""}${selected && correct && !right ? " missed" : ""}"
+              data-id="${escapeHtml(opt.id)}" aria-pressed="${selected}" ${disabled ? "disabled" : ""}>
+              ${badge}<span>${escapeHtml(opt.label)}</span>
+            </button>`;
+          }).join("")}
         </div>
-      `;
-      container.querySelectorAll<HTMLButtonElement>(".choice-btn").forEach(btn => {
+        ${feedback ? `<p class="choice-feedback" role="status">${feedback} ${picked !== correct ? " · " + escapeHtml(options.find(o => o.id === correct)?.label ?? "") : ""}</p>` : ""}`;
+      if (quiz) updateClock(container, state);
+      const buttons = container.querySelectorAll<HTMLButtonElement>(".choice-btn");
+      buttons.forEach(btn => {
         btn.addEventListener("click", () => {
           if (btn.disabled) return;
-          onInput({ choice: btn.getAttribute("data-id") });
-          container.querySelectorAll<HTMLButtonElement>(".choice-btn").forEach(b => b.classList.remove("selected"));
-          btn.classList.add("selected");
+          const id = btn.dataset.id!;
+          lastPick.set(container, { ballot, id });
+          onInput({ choice: id });
+          buttons.forEach(b => {
+            b.classList.toggle("selected", b === btn);
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
         });
       });
     },
     update(container, state) {
-      if (state && typeof state === "object" && "options" in state) {
-        const options = (state as { options: Array<{ id: string; label: string; selected?: boolean }> }).options;
-        container.querySelectorAll(".choice-btn").forEach(btn => {
-          const id = btn.getAttribute("data-id");
-          const opt = options.find(o => o.id === id);
-          if (opt?.selected) btn.classList.add("selected");
-          else btn.classList.remove("selected");
-        });
-      }
+      if (recordOf(state).question) updateClock(container, state);
+      const picked = choicesOf(state).find(o => o.selected);
+      if (!picked) return;
+      container.querySelectorAll<HTMLButtonElement>(".choice-btn").forEach(btn => {
+        const selected = btn.dataset.id === picked.id;
+        if (btn.classList.contains("selected") === selected) return;
+        btn.classList.toggle("selected", selected);
+        btn.setAttribute("aria-pressed", String(selected));
+      });
     },
     signature(state) {
-      const options = state && typeof state === "object" && "options" in state
-        ? (state as { options?: Array<{ id: string; label: string }> }).options ?? []
-        : [];
-      // The lock state belongs to the signature: a game that only flips
-      // "your turn" (or "already voted") must re-render, not just update.
-      return JSON.stringify([options.map(o => `${o.id}|${o.label}`), choiceDisabled(state)]);
+      const s = recordOf(state);
+      return JSON.stringify([s.round, s.currentPrompt, s.phase, promptText(state), s.correctAnswer, s.realAnswer,
+        choicesOf(state).map(o => [o.id, o.label]), choiceDisabled(state)]);
     },
   };
 }
@@ -498,9 +576,13 @@ export function createCardHandLayout(): ControllerLayout {
       if (chips !== null) info.push(`Stack ${chips}`);
       if (pot !== null) info.push(`Pot ${pot}`);
       if (bet !== null && bet > 0) info.push(`Your bet ${bet}`);
-      if (timeLeft !== null && yourTurn) info.push(`${timeLeft}s`);
+      const timer = timeLeft !== null && yourTurn ? `<span class="turn-clock">${timeLeft}s</span>` : "";
+      const community = Array.isArray(s.community) ? s.community as Array<{ suit: string; rank: string }> : [];
 
       container.innerHTML = `
+        ${community.length ? `<div class="community" aria-label="Community cards">${community.map(c =>
+          `<span class="${c.suit === "hearts" || c.suit === "diamonds" ? "red" : ""}">${escapeHtml(c.rank)}${SUIT_SYMBOLS[c.suit] ?? "?"}</span>`
+        ).join("")}</div>` : ""}
         <div class="hand">
           ${cards.map((card, i) => `
             <div class="card ${card.suit === "hearts" || card.suit === "diamonds" ? "red" : ""} ${card.faceDown ? "face-down" : ""}" data-index="${i}">
@@ -509,20 +591,20 @@ export function createCardHandLayout(): ControllerLayout {
           `).join("")}
         </div>
         ${hasActions ? `
-          ${info.length ? `<div class="table-info">${info.map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+          ${info.length ? `<div class="table-info">${info.map((t) => `<span>${escapeHtml(t)}</span>`).join("")}${timer}</div>` : ""}
           <div class="actions">
             <button class="action-btn fold" data-act="fold" ${locked ? "disabled" : ""}>Fold</button>
             ${canCheck ? `<button class="action-btn" data-act="check" ${locked ? "disabled" : ""}>Check</button>` : ""}
             ${canCall ? `<button class="action-btn call" data-act="call" ${locked ? "disabled" : ""}>Call ${callAmount}</button>` : ""}
             ${canRaise ? `
               <div class="raise-row">
-                <button class="raise-step" data-step="-1" ${locked ? "disabled" : ""}>-</button>
+                <button class="raise-step" data-step="-1" aria-label="Decrease raise" disabled>−</button>
                 <span class="raise-amount" id="raiseAmount">${minRaiseTo}</span>
-                <button class="raise-step" data-step="1" ${locked ? "disabled" : ""}>+</button>
+                <button class="raise-step" data-step="1" aria-label="Increase raise" ${locked || minRaiseTo >= maxRaiseTo ? "disabled" : ""}>+</button>
                 <button class="action-btn raise" data-act="raise" ${locked ? "disabled" : ""}>Raise</button>
               </div>` : ""}
           </div>
-          ${!yourTurn && typeof s.turnName === "string" && s.turnName ? `<p class="action-hint">Waiting for ${escapeHtml(s.turnName)}…</p>` : ""}
+          ${s.folded || s.allIn ? `<p class="action-hint">${s.folded ? "Folded" : "All in"}</p>` : ""}
         ` : ""}
       `;
 
@@ -543,6 +625,9 @@ export function createCardHandLayout(): ControllerLayout {
           raiseTo = Math.min(maxRaiseTo, Math.max(minRaiseTo, next));
           const label = container.querySelector("#raiseAmount");
           if (label) label.textContent = String(raiseTo);
+          container.querySelectorAll<HTMLButtonElement>(".raise-step").forEach(step => {
+            step.disabled = locked || (step.dataset.step === "-1" ? raiseTo <= minRaiseTo : raiseTo >= maxRaiseTo);
+          });
         });
       });
 
@@ -559,15 +644,12 @@ export function createCardHandLayout(): ControllerLayout {
       });
     },
     update(container, state) {
-      if (!state || typeof state !== "object" || !("cards" in state)) return;
-      const cards = (state as { cards: Array<{ suit: string; rank: string; faceDown?: boolean }> }).cards;
-      container.querySelectorAll(".card").forEach((card, i) => {
-        const c = cards[i];
-        if (c) {
-          card.className = `card ${c.suit === "hearts" || c.suit === "diamonds" ? "red" : ""} ${c.faceDown ? "face-down" : ""}`;
-          card.innerHTML = c.faceDown ? "?" : `<span class="rank">${escapeHtml(c.rank)}</span><span class="suit">${SUIT_SYMBOLS[c.suit] ?? "?"}</span>`;
-        }
-      });
+      const timer = container.querySelector(".turn-clock");
+      const time = recordOf(state).timeLeft;
+      if (timer && typeof time === "number") {
+        const seconds = `${Math.max(0, Math.ceil(time / 1000))}s`;
+        if (timer.textContent !== seconds) timer.textContent = seconds;
+      }
     },
     signature(state) {
       const s = state && typeof state === "object" ? state as Record<string, unknown> : {};
@@ -583,6 +665,11 @@ export function createCardHandLayout(): ControllerLayout {
         amount: s.minRaiseTo ?? null,
         maxRaiseTo: s.maxRaiseTo ?? null,
         callAmount: s.callAmount ?? null,
+        community: s.community,
+        bet: s.bet,
+        folded: s.folded,
+        allIn: s.allIn,
+        raiseStep: s.raiseStep,
         chips: s.chips ?? null,
         pot: s.pot ?? null,
       });
@@ -630,6 +717,7 @@ function dragValue(
     emit(x, y, force);
   };
   el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || isDragging(el)) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
     el.dataset.dragging = "1";
@@ -652,7 +740,10 @@ function dragValue(
     fire(p.x, p.y, true);
   };
   el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
+  // Canceled events may report (0, 0). Never convert them into a move.
+  const release = () => { delete el.dataset.dragging; };
+  el.addEventListener("pointercancel", release);
+  el.addEventListener("lostpointercapture", release);
 }
 
 /** True while a pointer drag is in flight, so server echoes do not fight it. */
@@ -682,9 +773,31 @@ function paintSlider(track: HTMLElement, value: number): void {
   track.style.setProperty("--v", String(value));
   const knob = track.querySelector<HTMLElement>(".slider-knob");
   if (knob) knob.style.setProperty("--v", String(value));
+  if (track.hasAttribute("role")) track.setAttribute("aria-valuenow", String(Math.round(value * 100)));
+  const power = track.parentElement?.querySelector(".power-value");
+  if (power) power.textContent = `${Math.round(value * 100)}%`;
 }
 
 function attachSlider(track: HTMLElement, axis: "x" | "y", onInput: (input: unknown) => void, disabled: boolean): void {
+  if (disabled) return;
+  track.tabIndex = 0;
+  track.setAttribute("role", "slider");
+  track.setAttribute("aria-label", track.parentElement?.querySelector(".slider-label")?.textContent || "Value");
+  track.setAttribute("aria-orientation", axis === "x" ? "horizontal" : "vertical");
+  const current = () => Number(track.style.getPropertyValue("--v"));
+  track.setAttribute("aria-valuenow", String(Math.round(current() * 100)));
+  track.addEventListener("keydown", e => {
+    const delta = e.shiftKey ? 0.1 : 0.01;
+    const values: Record<string, number> = {
+      Home: 0, End: 1, ArrowLeft: current() - delta, ArrowDown: current() - delta,
+      ArrowUp: current() + delta, ArrowRight: current() + delta,
+    };
+    if (!Object.hasOwn(values, e.key)) return;
+    e.preventDefault();
+    const value = clamp01(values[e.key]);
+    paintSlider(track, value);
+    onInput({ slider: { axis, value }, force: true });
+  });
   dragValue(
     track,
     (e) => {
@@ -733,9 +846,17 @@ export function createSliderLayout(): ControllerLayout {
     type: "slider",
     render(container, state, onInput) {
       const v = sliderView(state);
-      container.innerHTML = renderSliderBlock("", v.axis, v.value, v.label, v.readout, { disabled: v.disabled });
+      const confirm = recordOf(state).mode === "slider";
+      container.innerHTML = promptBlock(state) + renderSliderBlock("", v.axis, v.value, v.label, v.readout, { disabled: v.disabled })
+        + (confirm ? `<button class="action-btn primary" ${v.disabled ? "disabled" : ""}>Lock estimate</button>` : "");
       const track = container.querySelector<HTMLElement>(".slider-track");
       if (track) attachSlider(track, v.axis, onInput, v.disabled);
+      container.querySelector(".action-btn")?.addEventListener("click", () => {
+        if (!track || v.disabled) return;
+        // The default 50% has not yet been sent if the player never dragged.
+        onInput({ slider: { axis: v.axis, value: Number(track.style.getPropertyValue("--v")) }, force: true });
+        onInput({ action: "action" });
+      });
     },
     update(container, state) {
       const v = sliderView(state);
@@ -746,7 +867,7 @@ export function createSliderLayout(): ControllerLayout {
     },
     signature(state) {
       const v = sliderView(state);
-      return `slider:${v.axis}:${v.label}:${v.disabled}`;
+      return JSON.stringify(["slider", v.axis, v.label, v.disabled, recordOf(state).mode, promptText(state)]);
     },
   };
 }
@@ -779,6 +900,21 @@ function dualView(state: unknown): DualSliderView {
   };
 }
 
+/** Mirror the shared board. Server coordinates run from top-left to bottom-right. */
+function timingBoard(v: DualSliderView): string {
+  const sectors = Array.from({ length: 10 }, (_, i) =>
+    `<path transform="rotate(${i * 36})" d="M0 0 167.9 -26.59 A170 170 0 0 1 167.9 26.59Z"/>`).join("");
+  return `<div class="timing-target" aria-hidden="true">
+    <svg viewBox="-170 -170 340 340">
+      <circle r="170" fill="#333535"/><g fill="#d5d3c4">${sectors}</g>
+      <g stroke="#ff805d" stroke-width="8" fill="none"><circle r="103"/><circle r="166"/></g>
+      <circle r="15.9" fill="#151619"/><circle r="6.35" fill="#d4fa56"/>
+    </svg>
+    <i class="sight-x" style="left:${v.x.value * 100}%"></i>
+    <i class="sight-y" style="top:${v.y.value * 100}%"></i>
+  </div>`;
+}
+
 export function createDualSliderLayout(): ControllerLayout {
   return {
     type: "dual-slider",
@@ -787,6 +923,7 @@ export function createDualSliderLayout(): ControllerLayout {
       container.innerHTML = `
         <div class="dual-slider">
           ${v.hint ? `<div class="dual-hint">${escapeHtml(v.hint)}</div>` : ""}
+          ${v.readOnly ? timingBoard(v) : ""}
           ${renderSliderBlock("axis-x", "x", v.x.value, v.x.label, v.x.readout, { disabled: v.disabled, readOnly: v.readOnly, locked: v.xLocked })}
           ${renderSliderBlock("axis-y", "y", v.y.value, v.y.label, v.y.readout, { disabled: v.disabled, readOnly: v.readOnly, locked: v.yLocked })}
           <button class="action-btn primary dual-action" ${v.disabled ? "disabled" : ""}>${escapeHtml(v.actionLabel)}</button>
@@ -800,12 +937,16 @@ export function createDualSliderLayout(): ControllerLayout {
           attachSlider(track, axis, onInput, v.disabled);
         });
       }
-      container.querySelector(".dual-action")?.addEventListener("click", () => {
+      pressKey(container.querySelector<HTMLButtonElement>(".dual-action"), () => {
         if (!v.disabled) onInput({ action: "action" });
       });
     },
     update(container, state) {
       const v = dualView(state);
+      const x = container.querySelector<HTMLElement>(".sight-x");
+      const y = container.querySelector<HTMLElement>(".sight-y");
+      if (x) x.style.left = `${v.x.value * 100}%`;
+      if (y) y.style.top = `${v.y.value * 100}%`;
       const tracks = Array.from(container.querySelectorAll<HTMLElement>(".slider-track"));
       for (const track of tracks) {
         const axis = track.parentElement?.classList.contains("axis-y") ? "y" : "x";
@@ -819,7 +960,7 @@ export function createDualSliderLayout(): ControllerLayout {
     },
     signature(state) {
       const v = dualView(state);
-      return `dual:${v.x.label}:${v.y.label}:${v.actionLabel}:${v.disabled}:${v.readOnly}`;
+      return JSON.stringify(["dual", v.x.label, v.y.label, v.actionLabel, v.disabled, v.readOnly, v.hint]);
     },
   };
 }
@@ -919,6 +1060,7 @@ export function createAimLayout(): ControllerLayout {
       const powerTrack = `
         <div class="slider-wrap y aim-power">
           <div class="slider-label">Power</div>
+          <div class="power-value">${Math.round(v.power * 100)}%</div>
           <div class="slider-track ${v.disabled ? "is-disabled" : ""}" style="--v:${v.power}">
             <div class="slider-fill"></div>
             <div class="slider-knob" style="--v:${v.power}"></div>
@@ -930,6 +1072,10 @@ export function createAimLayout(): ControllerLayout {
           <div class="aim-row">
             <div class="pad aim-pad" style="--kx:${v.x};--ky:${-v.y}">
               <div class="pad-cross"></div>
+              <svg viewBox="0 0 100 100" class="aim-compass" aria-hidden="true">
+                <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-dasharray="1 5.02" stroke-width="4"/>
+                <path d="M45 12 50 6 55 12M45 88 50 94 55 88M12 45 6 50 12 55M88 45 94 50 88 55" fill="none" stroke="currentColor" stroke-width="2"/>
+              </svg>
               <div class="pad-knob" style="--kx:${v.x};--ky:${-v.y}"></div>
             </div>
             ${powerTrack}
@@ -967,10 +1113,11 @@ export function createAimLayout(): ControllerLayout {
 
 function raceView(state: unknown): {
   taps: number; progress: number; label: string; opponent: string; opponentTaps: number;
-  finished: boolean; disabled: boolean;
+  finished: boolean; disabled: boolean; countdown: number;
 } {
   const r = recordOf(recordOf(state).race);
   return {
+    countdown: typeof r.countdown === "number" ? Math.ceil(r.countdown) : 0,
     taps: typeof r.taps === "number" ? r.taps : 0,
     progress: typeof r.progress === "number" ? clamp01(r.progress) : 0,
     label: typeof r.label === "string" ? r.label : "TAP!",
@@ -988,23 +1135,20 @@ export function createTapRaceLayout(): ControllerLayout {
       const v = raceView(state);
       container.innerHTML = `
         <div class="race">
-          <div class="race-meter"><div class="race-fill" style="width:${Math.round(v.progress * 100)}%"></div></div>
-          <button class="race-btn" ${v.disabled ? "disabled" : ""}>${escapeHtml(v.label)}</button>
           <div class="race-stats">
-            <span class="race-count">${v.taps}</span>
-            ${v.opponent ? `<span class="race-rival">${escapeHtml(v.opponent)}: ${v.opponentTaps}</span>` : ""}
+            <span><strong class="race-count">${v.taps}</strong> taps</span>
+            <span class="race-rival">${v.opponent ? `${escapeHtml(v.opponent)} · ${v.opponentTaps}` : ""}</span>
           </div>
+          <div class="race-meter"><div class="race-fill" style="width:${Math.round(v.progress * 100)}%"></div></div>
+          <button class="race-btn" ${v.disabled ? "disabled" : ""}>
+            <svg class="race-flag" viewBox="0 0 36 32" aria-hidden="true">
+              <path d="M4 30V3h28v18H4" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+              <path fill="currentColor" d="M4 3h7v6H4zm14 0h7v6h-7zm-7 6h7v6h-7zm14 0h7v6h-7zM4 15h7v6H4zm14 0h7v6h-7z"/>
+            </svg>
+            <span class="race-caption">${v.countdown || escapeHtml(v.label)}</span>
+          </button>
         </div>`;
-      const btn = container.querySelector<HTMLButtonElement>(".race-btn");
-      const hit = (e: Event): void => {
-        e.preventDefault();
-        if (btn?.disabled) return;
-        onInput({ tap: true });
-        const count = container.querySelector(".race-count");
-        if (count) count.textContent = String(Number(count.textContent ?? 0) + 1);
-      };
-      btn?.addEventListener("pointerdown", hit);
-      btn?.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") hit(e); });
+      pressKey(container.querySelector<HTMLButtonElement>(".race-btn"), () => onInput({ tap: true }));
     },
     update(container, state) {
       const v = raceView(state);
@@ -1013,7 +1157,9 @@ export function createTapRaceLayout(): ControllerLayout {
       const count = container.querySelector(".race-count");
       if (count) count.textContent = String(v.taps);
       const rival = container.querySelector(".race-rival");
-      if (rival && v.opponent) rival.textContent = `${v.opponent}: ${v.opponentTaps}`;
+      if (rival) rival.textContent = v.opponent ? `${v.opponent} · ${v.opponentTaps}` : "";
+      const caption = container.querySelector(".race-caption");
+      if (caption) caption.textContent = String(v.countdown || v.label);
       const btn = container.querySelector<HTMLButtonElement>(".race-btn");
       if (btn) btn.disabled = v.disabled;
     },
@@ -1194,114 +1340,162 @@ export function createNumpadLayout(): ControllerLayout {
 
 // --- Canvas (vector strokes, never raster) ---
 
-function canvasView(state: unknown): { prompt: string; color: string; disabled: boolean } {
+interface InkStroke { points: [number, number][]; color: string; width?: number }
+const palette = [
+  ["#111111", "Black"], ["#e23b3b", "Red"], ["#f0a500", "Orange"],
+  ["#2f9e44", "Green"], ["#2f6fed", "Blue"], ["#c42779", "Pink"],
+];
+
+function canvasView(state: unknown) {
   const c = recordOf(recordOf(state).canvas);
   return {
     prompt: typeof c.prompt === "string" ? c.prompt : "",
     color: typeof c.color === "string" ? c.color : "#111111",
     disabled: c.disabled === true,
+    strokes: Array.isArray(c.strokes) ? c.strokes as InkStroke[] : null,
   };
 }
 
+/** The phone receives a private vector snapshot on join and edits. Other
+ * frames omit the ink, leaving the current draft and brush untouched. */
 export function createCanvasLayout(): ControllerLayout {
+  const editors = new WeakMap<HTMLElement, (strokes: InkStroke[]) => void>();
   return {
     type: "canvas",
     render(container, state, onInput) {
       const v = canvasView(state);
       container.innerHTML = `
         <div class="canvas-wrap">
-          ${v.prompt ? `<div class="canvas-prompt">${escapeHtml(v.prompt)}</div>` : ""}
-          <canvas class="draw-surface" width="600" height="600" ${v.disabled ? 'style="opacity:.45"' : ""}></canvas>
+          ${v.prompt ? `<h2 class="canvas-prompt">${escapeHtml(v.prompt)}</h2>` : ""}
+          <canvas class="draw-surface" aria-label="Drawing area"></canvas>
           <div class="canvas-tools">
-            <div class="canvas-colors">
-              ${["#111111", "#e23b3b", "#f0a500", "#2f9e44", "#2f6fed", "#8e44ad"].map((c, i) => `
-                <button class="canvas-swatch ${i === 0 ? "active" : ""}" data-color="${c}" style="--swatch:${c}" aria-label="Colour ${i + 1}"></button>`).join("")}
+            <div class="canvas-colors" role="group" aria-label="Ink colour">
+              ${palette.map(([c, name]) => `
+                <button class="canvas-swatch ${c === v.color ? "active" : ""}" data-color="${c}" style="--swatch:${c}" aria-label="${name}" aria-pressed="${c === v.color}" ${v.disabled ? "disabled" : ""}></button>`).join("")}
             </div>
-            <div class="canvas-sizes">
-              ${[3, 6, 12].map((w, i) => `<button class="canvas-size ${i === 1 ? "active" : ""}" data-width="${w}"><span style="--dot:${w}px"></span></button>`).join("")}
+            <div class="canvas-sizes" role="group" aria-label="Brush size">
+              ${[3, 6, 12].map(w => `<button class="canvas-size ${w === 6 ? "active" : ""}" data-width="${w}" aria-label="${w} pixel brush" aria-pressed="${w === 6}" ${v.disabled ? "disabled" : ""}><span style="--dot:${w}px"></span></button>`).join("")}
             </div>
-            <button class="action-btn clear-drawing" ${v.disabled ? "disabled" : ""}>Clear</button>
+            <button class="action-btn" data-edit="undo">Undo</button>
+            <button class="action-btn clear-drawing" data-edit="clear">Clear</button>
           </div>
+          <button class="primary" data-edit="action">Send drawing</button>
         </div>`;
 
       const canvas = container.querySelector<HTMLCanvasElement>(".draw-surface")!;
+      // A fixed logical coordinate system keeps stroke sizes and positions
+      // consistent through orientation changes, including high-DPI phones.
+      canvas.width = canvas.height = Math.max(600, Math.min(1200, Math.ceil(460 * window.devicePixelRatio)));
       const ctx = canvas.getContext("2d")!;
+      ctx.scale(canvas.width / 600, canvas.height / 600);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       let colour = v.color;
       let width = 6;
-      ctx.strokeStyle = colour;
-      ctx.lineWidth = width;
-
-      container.querySelectorAll<HTMLButtonElement>(".canvas-swatch").forEach((swatch) => {
-        swatch.addEventListener("click", () => {
-          colour = swatch.dataset.color ?? colour;
-          ctx.strokeStyle = colour;
-          container.querySelectorAll(".canvas-swatch").forEach((s2) => s2.classList.remove("active"));
-          swatch.classList.add("active");
-        });
-      });
-      container.querySelectorAll<HTMLButtonElement>(".canvas-size").forEach((size) => {
-        size.addEventListener("click", () => {
-          width = Number(size.dataset.width ?? 6);
-          ctx.lineWidth = width;
-          container.querySelectorAll(".canvas-size").forEach((s2) => s2.classList.remove("active"));
-          size.classList.add("active");
-        });
-      });
-
-      let points: Array<[number, number]> = [];
-      let drawing = false;
-
-      const pos = (e: PointerEvent): [number, number] => {
-        const r = canvas.getBoundingClientRect();
-        return [clamp01((e.clientX - r.left) / r.width), clamp01((e.clientY - r.top) / r.height)];
+      let history = v.strokes ?? [];
+      let pointer: number | null = null;
+      let live: InkStroke | null = null;
+      const commands = container.querySelectorAll<HTMLButtonElement>("[data-edit]");
+      const tools = container.querySelectorAll<HTMLButtonElement>(".canvas-swatch, .canvas-size");
+      const refreshTools = () => {
+        commands.forEach(btn => { btn.disabled = v.disabled || !history.length || !!live; });
+        tools.forEach(tool => { tool.disabled = v.disabled || !!live; });
       };
-      const redraw = (): void => {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.beginPath();
-        points.forEach(([x, y], i) => {
-          const px = x * canvas.width;
-          const py = y * canvas.height;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+      tools.forEach(tool => {
+        tool.addEventListener("click", () => {
+          colour = tool.dataset.color ?? colour;
+          width = Number(tool.dataset.width ?? width);
+          tools.forEach(btn => {
+            const active = btn.dataset.color === colour || Number(btn.dataset.width) === width;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-pressed", String(active));
+          });
         });
+      });
+
+      const ink = (stroke: InkStroke, from = 0) => {
+        if (!stroke.points.length) return;
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.width ?? 6;
+        ctx.beginPath();
+        const start = stroke.points[from];
+        ctx.moveTo(start[0] * 600, start[1] * 600);
+        for (let i = from; i < stroke.points.length; i++) {
+          const [x, y] = stroke.points[i];
+          ctx.lineTo(x * 600, y * 600);
+        }
         ctx.stroke();
       };
+      const repaint = (strokes: InkStroke[]) => {
+        history = strokes;
+        ctx.clearRect(0, 0, 600, 600);
+        for (const stroke of history) ink(stroke);
+        if (live) ink(live);
+        refreshTools();
+      };
+      editors.set(container, repaint);
+      repaint(history);
 
-      canvas.addEventListener("pointerdown", (e) => {
-        if (v.disabled) return;
+      const append = (e: PointerEvent) => {
+        if (!live || pointer !== e.pointerId) return;
+        const r = canvas.getBoundingClientRect();
+        const start = Math.max(0, live.points.length - 1);
+        const samples = e.getCoalescedEvents?.();
+        for (const sample of samples?.length ? samples : [e]) {
+          live.points.push([clamp01((sample.clientX - r.left) / r.width), clamp01((sample.clientY - r.top) / r.height)]);
+        }
+        // Draw only the new segment. Never clear previous strokes on a move.
+        ink(live, start);
+      };
+      canvas.addEventListener("pointerdown", e => {
+        if (v.disabled || live || e.button !== 0) return;
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
-        drawing = true;
-        points = [pos(e)];
-        redraw();
+        pointer = e.pointerId;
+        live = { points: [], color: colour, width };
+        refreshTools();
+        append(e);
       });
-      canvas.addEventListener("pointermove", (e) => {
-        if (!drawing) return;
-        points.push(pos(e));
-        redraw();
-      });
-      const finish = (): void => {
-        if (!drawing) return;
-        drawing = false;
-        if (points.length < 2) return;
-        const rounded = points.map(([x, y]) => [Number(x.toFixed(3)), Number(y.toFixed(3))]);
-        points = [];
-        onInput({ stroke: { points: rounded, color: colour, width } });
+      canvas.addEventListener("pointermove", append);
+      const finish = (e: PointerEvent) => {
+        if (!live || pointer !== e.pointerId) return;
+        if (e.type === "pointerup") append(e);
+        const stroke = live;
+        live = null;
+        pointer = null;
+        const points = stroke.points;
+        // Match the server budget, preserving the endpoint on long curves.
+        const n = Math.max(2, Math.min(300, points.length));
+        stroke.points = Array.from({ length: n }, (_, i) => {
+          const [x, y] = points[Math.round(i * (points.length - 1) / (n - 1))];
+          return [Number(x.toFixed(3)), Number(y.toFixed(3))];
+        });
+        repaint([...history.slice(-199), stroke]);
+        onInput({ stroke });
       };
       canvas.addEventListener("pointerup", finish);
       canvas.addEventListener("pointercancel", finish);
-      container.querySelector(".clear-drawing")?.addEventListener("click", () => {
-        points = [];
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        onInput({ stroke: { points: [], color: v.color } });
+      canvas.addEventListener("lostpointercapture", finish);
+      commands.forEach(btn => {
+        btn.onclick = () => {
+          if (btn.disabled) return;
+          const action = btn.dataset.edit;
+          if (action === "clear") {
+            if (!confirm("Clear the whole drawing?")) return;
+            repaint([]);
+          }
+          if (action === "undo") repaint(history.slice(0, -1));
+          onInput({ action });
+        };
       });
     },
-    update(_container, _state) {},
+    update(container, state) {
+      const { strokes } = canvasView(state);
+      if (strokes) editors.get(container)?.(strokes);
+    },
     signature(state) {
       const v = canvasView(state);
-      return `canvas:${v.prompt}:${v.color}:${v.disabled}`;
+      return JSON.stringify(["canvas", recordOf(state).round, v.prompt, v.color, v.disabled]);
     },
   };
 }
@@ -1398,27 +1592,33 @@ export function createChatLayout(): ControllerLayout {
 // --- Rank (build an ordering by tapping items in sequence) ---
 
 interface RankView {
-  items: Array<{ id: string; label: string }>;
+  items: Array<{ id: string; label: string; link: boolean }>;
   order: string[];
   submitLabel: string;
   disabled: boolean;
   hasSubmitted: boolean;
   min: number;
   max: number;
+  minChips: number;
+  maxChips: number;
+  maxLinks: number;
 }
 
 function rankView(state: unknown): RankView {
   const r = recordOf(recordOf(state).rank);
   const items = Array.isArray(r.items)
-    ? (r.items as Array<Record<string, unknown>>).map((x) => ({ id: String(x.id ?? ""), label: String(x.label ?? x.id ?? "") }))
+    ? (r.items as Array<Record<string, unknown>>).map((x) => ({ id: String(x.id ?? ""), label: String(x.label ?? x.id ?? ""), link: x.link === true }))
     : [];
   const order = Array.isArray(r.order) ? (r.order as unknown[]).map(String) : [];
   return {
     items,
     order: order.filter((id) => items.some((i) => i.id === id)),
     submitLabel: typeof r.submitLabel === "string" ? r.submitLabel : "Submit",
-    disabled: r.disabled === true,
+    disabled: r.disabled === true || r.hasSubmitted === true,
     hasSubmitted: r.hasSubmitted === true,
+    minChips: typeof r.minChips === "number" ? r.minChips : 0,
+    maxChips: typeof r.maxChips === "number" ? r.maxChips : items.length,
+    maxLinks: typeof r.maxLinks === "number" ? r.maxLinks : items.length,
     min: typeof r.min === "number" ? Math.max(1, Math.floor(r.min)) : items.length,
     max: typeof r.max === "number" ? Math.max(1, Math.floor(r.max)) : items.length,
   };
@@ -1431,25 +1631,37 @@ export function createRankLayout(): ControllerLayout {
       const v = rankView(state);
       let order = [...v.order];
 
+      const linkIds = new Set(v.items.filter(item => item.link).map(item => item.id));
+      const label = (id: string, text: string) =>
+        (linkIds.has(id) ? '<span class="rank-link">Link · </span>' : "") + escapeHtml(text);
       const paint = (): void => {
+        const links = order.filter(id => linkIds.has(id)).length;
+        const chips = order.length - links;
+        const valid = !v.disabled && order.length >= v.min && order.length <= v.max
+          && chips >= v.minChips && chips <= v.maxChips && links <= v.maxLinks;
+        const counts = linkIds.size ? `${chips} chip${chips === 1 ? "" : "s"} · ${links} link${links === 1 ? "" : "s"}` : "";
         const placed = order
           .map((id, i) => {
             const item = v.items.find((x) => x.id === id);
-            return `<button class="rank-slot" data-id="${escapeHtml(id)}"><span class="rank-pos">${i + 1}</span><span class="rank-name">${escapeHtml(item?.label ?? id)}</span></button>`;
+            return `<button class="rank-slot" data-id="${escapeHtml(id)}" ${v.disabled ? "disabled" : ""}><span class="rank-pos">${i + 1}</span><span class="rank-name">${label(id, item?.label ?? id)}</span></button>`;
           })
           .join("");
         const pool = v.items
           .filter((item) => !order.includes(item.id))
-          .map((item) => `<button class="rank-item" data-id="${escapeHtml(item.id)}">${escapeHtml(item.label)}</button>`)
+          .map((item) => {
+            const full = order.length >= v.max || (item.link ? links >= v.maxLinks : chips >= v.maxChips);
+            return `<button class="rank-item" data-id="${escapeHtml(item.id)}" ${full || v.disabled ? "disabled" : ""}>${label(item.id, item.label)}</button>`;
+          })
           .join("");
         container.innerHTML = `
           <div class="rank">
+            ${counts || v.hasSubmitted ? `<p class="rank-count" role="status">${v.hasSubmitted ? "Answer sent" : counts}</p>` : ""}
             <div class="rank-slots">${placed || `<div class="rank-empty">${v.disabled ? "…" : "Tap items below in order"}</div>`}</div>
-            ${pool ? `<div class="rank-pool">${pool}</div>` : ""}
-            <div class="rank-actions">
+            ${pool && !v.hasSubmitted ? `<div class="rank-pool">${pool}</div>` : ""}
+            ${v.hasSubmitted ? "" : `<div class="rank-actions">
               <button class="action-btn rank-reset" ${v.disabled ? "disabled" : ""}>Reset</button>
-              <button class="action-btn primary rank-submit" ${v.disabled || order.length < v.min || order.length > v.max ? "disabled" : ""}>${escapeHtml(v.submitLabel)}</button>
-            </div>
+              <button class="action-btn primary rank-submit" ${!valid ? "disabled" : ""}>${escapeHtml(v.submitLabel)}</button>
+            </div>`}
           </div>`;
 
         container.querySelectorAll<HTMLButtonElement>(".rank-item").forEach((btn) => {
@@ -1473,7 +1685,7 @@ export function createRankLayout(): ControllerLayout {
           paint();
         });
         container.querySelector(".rank-submit")?.addEventListener("click", () => {
-          if (v.disabled || order.length < v.min || order.length > v.max) return;
+          if (!valid) return;
           onInput({ rank: { order } });
         });
       };
@@ -1483,7 +1695,7 @@ export function createRankLayout(): ControllerLayout {
     update(_container, _state) {},
     signature(state) {
       const v = rankView(state);
-      return JSON.stringify({ items: v.items.map((i) => `${i.id}|${i.label}`), d: v.disabled, min: v.min, max: v.max });
+      return JSON.stringify(v);
     },
   };
 }
@@ -1525,6 +1737,17 @@ export function createRoleLayout(): ControllerLayout {
       hold?.addEventListener("pointerup", hide);
       hold?.addEventListener("pointerleave", hide);
       hold?.addEventListener("pointercancel", hide);
+      hold?.addEventListener("lostpointercapture", hide);
+      hold?.addEventListener("blur", hide);
+      hold?.addEventListener("keydown", event => {
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          show();
+        }
+      });
+      hold?.addEventListener("keyup", event => {
+        if (event.key === " " || event.key === "Enter") hide();
+      });
     },
     update(_container, _state) {},
     signature(state) {

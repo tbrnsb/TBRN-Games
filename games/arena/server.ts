@@ -104,6 +104,7 @@ interface ArenaState {
   aimY: number;
   power: number;
   timerMs: number;
+  shotMs: number;
   /** How long the round-end beat stays on screen before the next round. */
   revealMs: number;
   simMs: number;
@@ -227,6 +228,7 @@ function resetRound(instance: ArenaInstance): void {
   s.aimY = 1;
   s.power = 0.5;
   s.timerMs = ROUND_MS;
+  s.shotMs = SHOT_MS;
   s.revealMs = 0;
   s.simMs = 0;
   s.roundWinner = null;
@@ -277,7 +279,13 @@ function nextTurn(instance: ArenaInstance): void {
   }
   s.turn = next;
   s.phase = "aiming";
-  s.timerMs = SHOT_MS;
+  s.shotMs = SHOT_MS;
+  // Begin facing the centre rather than inheriting another player's aim.
+  const puck = s.pucks[next];
+  const radius = Math.hypot(puck.x, puck.y);
+  s.aimX = radius > 0.01 ? -puck.x / radius : 0;
+  s.aimY = radius > 0.01 ? -puck.y / radius : 1;
+  s.power = 0.5;
 }
 
 const plugin: GamePlugin = {
@@ -301,6 +309,7 @@ const plugin: GamePlugin = {
         aimY: 1,
         power: 0.5,
         timerMs: ROUND_MS,
+        shotMs: SHOT_MS,
         revealMs: 0,
         simMs: 0,
         scores: players.map(() => 0),
@@ -321,15 +330,15 @@ const plugin: GamePlugin = {
     const raw = input as { pad?: { x?: unknown; y?: unknown }; slider?: { value?: unknown }; action?: unknown } | null;
 
     if (raw?.pad) {
-      const x = Number(raw.pad.x ?? 0);
-      const y = Number(raw.pad.y ?? 0);
-      if (Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x, y) > 0.15) {
+      const { x, y } = raw.pad;
+      if (typeof x === "number" && typeof y === "number"
+        && Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.hypot(x, y) > 0.15) {
         s.aimX = x;
         s.aimY = y;
       }
       return;
     }
-    if (raw?.slider && typeof raw.slider.value === "number") {
+    if (raw?.slider && typeof raw.slider.value === "number" && Number.isFinite(raw.slider.value)) {
       s.power = Math.max(0, Math.min(1, raw.slider.value));
       return;
     }
@@ -356,13 +365,21 @@ const plugin: GamePlugin = {
       return;
     }
 
-    const dt = Math.min(Math.max(deltaMs, 0), 100) / 1000;
-    s.timerMs -= Math.min(Math.max(deltaMs, 0), 2000);
+    const step = Number.isFinite(deltaMs) ? Math.min(Math.max(deltaMs, 0), 2000) : 0;
+    const dt = Math.min(step, 100) / 1000;
+    s.timerMs -= step;
 
     if (s.timerMs <= 0) { endRound(inst, nearestToCentre(inst)); return; }
 
+    // A missed shot passes the turn. Only the round clock decides the winner.
+    if (s.phase === "aiming") {
+      s.shotMs -= step;
+      if (s.shotMs <= 0) nextTurn(inst);
+      return;
+    }
+
     if (s.phase === "moving") {
-      s.simMs += deltaMs;
+      s.simMs += step;
       const friction = Math.pow(FRICTION_PER_SEC, dt);
       for (let i = 0; i < s.pucks.length; i++) {
         const puck = s.pucks[i];
@@ -443,6 +460,8 @@ const plugin: GamePlugin = {
         isTurn: i === s.turn && s.phase === "aiming",
       })),
       hazards: s.hazards,
+      aim: s.phase === "aiming" ? { x: s.aimX, y: s.aimY, power: s.power } : null,
+      shotMs: s.phase === "aiming" ? Math.min(s.shotMs, s.timerMs) : null,
       roundWinner: s.roundWinner !== null ? inst.players[s.roundWinner]?.name : null,
       timerMs: Math.max(0, s.timerMs),
       // One row per seat, each with its colour + glyph badge.
@@ -485,6 +504,8 @@ const plugin: GamePlugin = {
       ...base,
       mode: "aim",
       controllerType: "aim",
+      yourTurn: true,
+      timeLeft: Math.min(s.shotMs, s.timerMs),
       aim: {
         x: s.aimX,
         y: s.aimY,

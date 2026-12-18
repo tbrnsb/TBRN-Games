@@ -1,5 +1,5 @@
 /**
- * Title Card — countdown/intro overlay with Orbitron font
+ * Title card for the shared screen
  * Large animated text for game start, round transitions, etc.
  */
 
@@ -27,6 +27,8 @@ export interface TitleCardInputConfig {
 export interface TitleCard {
   config: TitleCardConfig;
   state: "idle" | "fadeIn" | "hold" | "fadeOut" | "done";
+  art?: HTMLImageElement;
+  still?: boolean;
   startTime: number;
   animations: {
     title: { progress: number; y: number; scale: number; alpha: number };
@@ -46,8 +48,17 @@ export function createTitleCard(config: TitleCardInputConfig): TitleCard {
     fadeOutDuration: fadeOut,
   };
 
+  let art: HTMLImageElement | undefined;
+  const id = { "RACING": "racing", "QUIZ": "quiz", "DARTS": "darts", "WRITE & VOTE": "writevote",
+    "MOST LIKELY TO": "mostlikely", "BLUFF": "bluff" }[config.title];
+  if (id && typeof Image !== "undefined") {
+    art = new Image();
+    art.src = "/assets/covers/" + id + ".webp";
+  }
   return {
     config: fullConfig,
+    art,
+    still: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
     state: "idle",
     startTime: 0,
     animations: {
@@ -118,38 +129,32 @@ export function drawTitleCard(ctx: CanvasRenderingContext2D, width: number, heig
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // Dim the playfield so the card reads clearly over the synthwave sun.
-  if (titleAnim.alpha > 0) {
-    ctx.fillStyle = `rgba(11,8,32,${(0.55 * titleAnim.alpha).toFixed(3)})`;
-    ctx.fillRect(0, 0, width, height);
+  const showArt = card.art?.complete && card.art.naturalWidth > 0;
+  const baseline = centerY + (showArt ? height * .18 : 0);
+  ctx.globalAlpha = card.still ? 1 : Math.min(1, titleAnim.alpha);
+  ctx.fillStyle = colors.bg0;
+  ctx.fillRect(0, 0, width, height);
+  if (!card.still) ctx.translate(0, titleAnim.y * .4);
+  if (showArt && card.art) {
+    const w = Math.min(width * .44, height * .78);
+    const h = w * card.art.naturalHeight / card.art.naturalWidth;
+    const x = centerX - w / 2, y = centerY - height * .315;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, w * .045);
+    ctx.clip();
+    ctx.drawImage(card.art, x, y, w, h);
+    ctx.restore();
   }
-
-  // Title (Orbitron, huge)
   const titleSize = scaledSize(96, scale);
   ctx.font = `700 ${titleSize}px ${fonts.title.family}`;
   ctx.fillStyle = colors.text;
-
-  // Glow effect
-  if (titleAnim.alpha > 0) {
-    ctx.shadowColor = colors.magenta;
-    ctx.shadowBlur = 30 * titleAnim.alpha;
-    ctx.globalAlpha = titleAnim.alpha;
-    ctx.save();
-    ctx.translate(centerX, centerY + titleAnim.y);
-    ctx.scale(titleAnim.scale, titleAnim.scale);
-    ctx.fillText(title, 0, 0);
-    ctx.restore();
-  }
-
-  // Subtitle (Space Grotesk)
-  if (subtitle && subAnim.alpha > 0) {
-    const subSize = scaledSize(28, scale);
-    ctx.font = `500 ${subSize}px ${fonts.display.family}`;
-    ctx.fillStyle = colors.textMuted;
-    ctx.shadowColor = colors.cyan;
-    ctx.shadowBlur = 20 * subAnim.alpha;
-    ctx.globalAlpha = subAnim.alpha;
-    ctx.fillText(subtitle, centerX, centerY + titleSize * 0.7 + subAnim.y);
+  ctx.fillText(title === "RACING" ? "TAP RACE" : title, centerX, baseline, width * .88);
+  if (subtitle) {
+    ctx.globalAlpha = card.still ? 1 : Math.min(1, subAnim.alpha);
+    ctx.font = `500 ${scaledSize(36, scale)}px ${fonts.display.family}`;
+    ctx.fillStyle = colors.magenta;
+    ctx.fillText(subtitle, centerX, baseline + titleSize * .89, width * .9);
   }
 
   ctx.restore();

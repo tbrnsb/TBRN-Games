@@ -67,6 +67,9 @@ const screenRooms = new Map<WebSocket, string>(); // screen ws -> roomId
 const roomHostTokens = new Map<string, string>(); // roomId -> host (screen) token
 const roomSessions = new Map<string, SessionState>(); // roomId -> Royal Rumble session
 const lastReactionAt = new Map<string, number>(); // playerId -> server-clock ms
+// Drawing plugins replace this array on each edit. Send the private copy on
+// edits and on a fresh socket, rather than repeating it on every timer tick.
+const canvasSnapshots = new WeakMap<WebSocket, unknown[]>();
 
 /** Host token for a room; created on first screen join, reused afterwards. */
 function hostTokenFor(roomId: string): string {
@@ -128,6 +131,9 @@ function beginGameInRoom(
 
   const screen = plugin.screenState(room.gameState as { roomId: string; players: Player[]; state: unknown });
   for (const player of room.players) {
+    // Rumble keeps away seats on its leaderboard across games. A phone that
+    // missed this game's start cannot fill a missing seat or earn its points.
+    if (!participants.includes(player)) player.spectator = true;
     sendGameStateTo(room, plugin, player, room.gameState, screen);
   }
   sendScreenGameState(room, plugin, screen);
@@ -416,6 +422,16 @@ function sendGameStateTo(
     console.error("[Server] Plugin controllerState error:", e);
     return;
   }
+  const canvas = (controller as { canvas?: { strokes?: unknown[] } } | null)?.canvas;
+  if (canvas && Array.isArray(canvas.strokes)) {
+    if (canvasSnapshots.get(ws) === canvas.strokes) {
+      controller = { ...controller as object, canvas: { ...canvas, strokes: undefined } };
+    } else {
+      canvasSnapshots.set(ws, canvas.strokes);
+    }
+  } else {
+    canvasSnapshots.delete(ws);
+  }
   send(ws, gameStateMessage(room, plugin, player.id, screen, controller));
 }
 
@@ -425,6 +441,8 @@ function sendCurrentGameFrame(room: RoomState, player: Player): void {
   const instance = room.gameState;
   if (!plugin || !instance) return;
   try {
+    const ws = playerSockets.get(player.id);
+    if (ws) canvasSnapshots.delete(ws);
     const screen = plugin.screenState(instance as { roomId: string; players: Player[]; state: unknown });
     sendGameStateTo(room, plugin, player, instance, screen);
   } catch (e) {
@@ -494,6 +512,12 @@ function updatePause(room: RoomState, minPlayers: number, now: number): void {
   const belowMinimum = connectedParticipantCount(room) < minPlayers;
   if (belowMinimum && !room.pause) {
     room.pause = { reason: "players", startedAt: now, until: now + DROPOUT_PAUSE_MS };
+    // A phone may have drawn locally before it saw the pause. Resend the
+    // authoritative canvas on the first frame after play resumes.
+    for (const player of room.players) {
+      const ws = playerSockets.get(player.id);
+      if (ws) canvasSnapshots.delete(ws);
+    }
     broadcastRoomState(room);
     return;
   }
@@ -1281,6 +1305,8 @@ function handleInput(ws: WebSocket, msg: ClientMessage & { type: "input" }): voi
     return;
   }
 
+  // A phone can reclaim its seat before the old socket has closed.
+  if (playerSockets.get(playerId) !== ws) return;
   const room = findRoomByPlayerId(playerId);
   if (!room || room.status !== "playing" || !room.gameId) {
     send(ws, { type: MESSAGE_TYPES.ERROR, roomId: msg.roomId, timestamp: Date.now(), payload: { code: "NO_ACTIVE_GAME", message: "No active game" } });
@@ -1291,10 +1317,17 @@ function handleInput(ws: WebSocket, msg: ClientMessage & { type: "input" }): voi
   // mid-game is also inert. Drop the input silently: a spectator tapping a
   // leftover control should not surface an error.
   const sender = room.players.find((p) => p.id === playerId);
-  if (sender?.spectator || sender?.presence === "left") return;
+  if (!sender?.connected || sender.spectator || sender.presence !== "active") return;
 
   const plugin = plugins.get(room.gameId);
   if (!plugin) return;
+  // A disconnect and the next input may both arrive before the next tick.
+  // Freeze the game itself as well as its clock, including this short gap.
+  if (room.pause || connectedParticipantCount(room) < plugin.manifest.minPlayers) {
+    // The missing player might return before updatePause sees the dropout.
+    canvasSnapshots.delete(ws);
+    return;
+  }
 
   // Validate input structure
   if (msg.payload === undefined || msg.payload === null) {
@@ -1357,12 +1390,12 @@ function handleDisconnect(ws: WebSocket): void {
   const playerId = socketPlayers.get(ws);
   if (!playerId) return;
 
+  socketPlayers.delete(ws);
   // Prevent stale socket close from clobbering a fresh reconnect socket
   if (playerSockets.get(playerId) !== ws) {
     return;
   }
 
-  socketPlayers.delete(ws);
   playerSockets.delete(playerId);
   const playerRoomId = playerRooms.get(playerId);
   playerRooms.delete(playerId);
@@ -1710,6 +1743,10 @@ async function handleSessionNext(req: IncomingMessage, res: ServerResponse, url:
     beginGameInRoom(room, plugin, participants, slotOptions);
   } catch (e) {
     console.error("[Server] Error starting next rumble game:", e);
+    room.status = "lobby";
+    room.gameId = null;
+    room.gameState = null;
+    promoteSpectators(room);
     abortRound(session);
     saveRumble(room.code, session);
     broadcastSession(room);
@@ -1948,12 +1985,18 @@ async function handleHostAction(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
+  const targetGame = room.gameState;
   let body: Record<string, unknown>;
   try {
     body = await readJsonBody(req);
   } catch {
     res.writeHead(400, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ code: "INVALID_BODY", message: "Invalid JSON body" }));
+    return true;
+  }
+  if (room.gameState !== targetGame) {
+    res.writeHead(409, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ code: "GAME_CHANGED", message: "That game has ended" }));
     return true;
   }
   const action = typeof body.action === "string" ? body.action.trim() : "";
@@ -1970,6 +2013,11 @@ async function handleHostAction(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
+  if (room.pause || connectedParticipantCount(room) < plugin.manifest.minPlayers) {
+    res.writeHead(409, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ code: "GAME_PAUSED", message: "Wait for players to reconnect" }));
+    return true;
+  }
   let handled = false;
   try {
     handled = plugin.onHostAction(room.gameState as GameInstance, action) === true;
@@ -2124,6 +2172,7 @@ async function handleStartGame(req: IncomingMessage, res: ServerResponse, url: U
     room.status = "lobby";
     room.gameId = null;
     room.gameState = null;
+    promoteSpectators(room);
     if (session) abortRound(session);
     res.writeHead(500, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ code: "START_FAILED", message: "The game could not start" }));

@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-type="software">
 <head>
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="gaming">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="TBRN-Games — Phone Controller">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0e0f17">
+  <meta name="theme-color" content="#151619">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <title>TBRN-Games Controller</title>
   <style>
@@ -39,13 +41,13 @@
     :root {
       --bg: var(--ink);
       --surface: var(--paper);
-      --surface-hi: #2e3047;
+      --surface-hi: #313337;
       --border: var(--line);
       --text: var(--white);
       --muted: var(--soft);
       --magenta: var(--pink);
       --cyan: var(--focus);
-      --amber: #ffd681;
+      --amber: #ffcf58;
       --success: var(--mint);
       --danger: #ff8091;
       --display: "Space Grotesk", sans-serif;
@@ -200,7 +202,7 @@
       cursor: pointer;
       transition: transform 100ms ease, background 120ms ease;
     }
-    .primary:active { transform: scale(0.985); background: #FF54A8; }
+    .primary:active { transform: scale(0.985); background: #e0ff82; }
     .primary:disabled { background: rgba(255,255,255,0.08); color: rgba(245,243,255,0.35); }
     .hint {
       font-size: 12px;
@@ -229,7 +231,7 @@
       min-height: 44px;
       padding: 9px 12px;
       border-radius: 10px;
-      background: rgba(27,21,69,0.72);
+      background: rgba(35,37,40,0.72);
       border: 1px solid var(--border);
       font-size: 13px;
       color: var(--muted);
@@ -237,9 +239,9 @@
     }
     .coach .dot { background: var(--muted); }
     .coach.your-turn {
-      border-color: rgba(255,46,151,0.55);
+      border-color: rgba(212,250,86,0.55);
       color: var(--text);
-      background: rgba(255,46,151,0.10);
+      background: rgba(212,250,86,0.10);
     }
     .coach.your-turn .dot {
       background: var(--magenta);
@@ -344,7 +346,7 @@
       user-select: none;
       touch-action: manipulation;
     }
-    .reaction-btn:active { background: rgba(255,46,151,0.16); }
+    .reaction-btn:active { background: rgba(212,250,86,0.16); }
     .reaction-btn:disabled { opacity: 0.35; cursor: default; }
     .reaction-hint {
       flex: 0 0 auto;
@@ -377,7 +379,7 @@
       gap: 11px;
       padding: 14px;
       border-radius: 14px;
-      background: linear-gradient(160deg, rgba(37,28,90,0.88), rgba(27,21,69,0.72));
+      background: linear-gradient(160deg, rgba(37,28,90,0.88), rgba(35,37,40,0.72));
       border: 1px solid var(--border);
       text-align: left;
     }
@@ -426,8 +428,8 @@
       gap: 3px;
       padding: 10px 12px;
       border-radius: 10px;
-      background: rgba(255,46,151,0.10);
-      border: 1px solid rgba(255,46,151,0.42);
+      background: rgba(212,250,86,0.10);
+      border: 1px solid rgba(212,250,86,0.42);
     }
     .session-upcoming strong {
       font-family: var(--title);
@@ -530,16 +532,16 @@
       gap: 4px;
       cursor: pointer;
       box-shadow:
-        0 0 0 8px rgba(255,46,151,0.10),
-        0 18px 50px rgba(255,46,151,0.35);
+        0 0 0 8px rgba(212,250,86,0.10),
+        0 18px 50px rgba(212,250,86,0.35);
       transition: transform 90ms ease, box-shadow 90ms ease;
       user-select: none;
     }
     .btn-one:active {
       transform: scale(0.94);
       box-shadow:
-        0 0 0 12px rgba(255,46,151,0.16),
-        0 10px 36px rgba(255,46,151,0.5);
+        0 0 0 12px rgba(212,250,86,0.16),
+        0 10px 36px rgba(212,250,86,0.5);
     }
     .btn-one:disabled { opacity: 0.4; transform: none; box-shadow: none; }
     .btn-label { font-size: 24px; letter-spacing: 0.02em; }
@@ -586,7 +588,7 @@
     .btn-lr.right::before { content: "▶"; color: var(--magenta); }
     .btn-lr:active { transform: scale(0.97); }
     .btn-lr.left:active { background: rgba(0,229,255,0.14); border-color: rgba(0,229,255,0.5); }
-    .btn-lr.right:active { background: rgba(255,46,151,0.14); border-color: rgba(255,46,151,0.5); }
+    .btn-lr.right:active { background: rgba(212,250,86,0.14); border-color: rgba(212,250,86,0.5); }
     /* ---- D-pad ---- */
     .dpad {
       display: grid;
@@ -612,8 +614,8 @@
       transition: background 100ms ease, border-color 100ms ease, transform 70ms ease;
     }
     .dpad-btn:active {
-      background: rgba(255,46,151,0.16);
-      border-color: rgba(255,46,151,0.55);
+      background: rgba(212,250,86,0.16);
+      border-color: rgba(212,250,86,0.55);
       transform: scale(0.96);
     }
     .dpad-btn .glyph { font-size: 24px; line-height: 1; }
@@ -689,7 +691,7 @@
     }
     .choice-btn:active { transform: scale(0.99); }
     .choice-btn.selected {
-      background: rgba(255,46,151,0.14);
+      background: rgba(212,250,86,0.14);
       border-color: var(--magenta);
       color: var(--text);
     }
@@ -730,8 +732,8 @@
       height: 26px;
       padding: 0 4px;
       border-radius: 7px;
-      background: rgba(255,46,151,0.15);
-      border: 1px solid rgba(255,46,151,0.45);
+      background: rgba(212,250,86,0.15);
+      border: 1px solid rgba(212,250,86,0.45);
       color: var(--magenta);
       font-family: var(--display);
       font-weight: 700;
@@ -798,7 +800,7 @@
       gap: 6px;
       padding: 10px;
       border-radius: 14px;
-      background: rgba(27,21,69,0.55);
+      background: rgba(35,37,40,0.55);
       border: 1px solid var(--border);
     }
     .grid-label {
@@ -833,12 +835,12 @@
       touch-action: manipulation;
       padding: 0;
     }
-    .grid-cell:active { background: rgba(255,46,151,0.22); }
+    .grid-cell:active { background: rgba(212,250,86,0.22); }
     .grid-cell.v-fill { background: rgba(255,255,255,0.07); }
     .grid-cell.v-X { background: rgba(255,77,109,0.20); color: var(--danger); border-color: rgba(255,77,109,0.45); }
     .grid-cell.v-o { color: var(--muted); }
     .grid-cell.v-S { background: rgba(61,255,162,0.13); color: var(--success); }
-    .grid-cell.v-selected { border-color: var(--magenta); background: rgba(255,46,151,0.18); }
+    .grid-cell.v-selected { border-color: var(--magenta); background: rgba(212,250,86,0.18); }
     .grid-cell.v-picked {
       border-color: var(--cyan);
       background: rgba(0,229,255,0.20);
@@ -1152,7 +1154,7 @@
       padding: 10px 12px;
       border-radius: 12px;
       border: 1px solid var(--border);
-      background: rgba(255,46,151,0.10);
+      background: rgba(212,250,86,0.10);
       color: var(--text);
       font-family: var(--body);
       font-size: 16px;
@@ -1163,7 +1165,7 @@
       user-select: none;
       touch-action: manipulation;
     }
-    .rank-slot:active { background: rgba(255,46,151,0.16); }
+    .rank-slot:active { background: rgba(212,250,86,0.16); }
     .rank-pos {
       flex: 0 0 auto;
       display: inline-grid;
@@ -1226,14 +1228,17 @@
   </style>
   <link rel="stylesheet" href="/assets/arcade.css">
   <link rel="stylesheet" href="/controller/phone.css">
+  <link rel="stylesheet" href="/controller/gamepad.css">
 </head>
 <body>
   <header class="appbar">
     <div class="logo"><i class="mascot" aria-hidden="true"></i><span>TBRN</span><b>GAMES</b></div>
+    <div class="game-label" id="gameLabel"></div>
+    <time id="roundClock" hidden></time>
     <div class="who"><span class="dot" id="connDot"></span><span class="seat-badge hidden" id="seatBadge" aria-hidden="true"></span><span id="playerName">Not joined</span></div>
   </header>
   <main>
-    <section class="join" id="joinForm">
+    <section class="join" id="joinForm" data-enter>
       <img class="join-art" alt="" src="/assets/covers/controller.webp">
       <h1>Join the room</h1>
       <div class="code-field" id="codeField">
@@ -1251,18 +1256,8 @@
     </section>
 
     <section class="play hidden" id="controllerArea">
-      <div class="game-label" id="gameLabel"></div>
       <div class="coach" id="coach"><span class="dot"></span><span id="status">Waiting for the host…</span></div>
-      <div class="howto hidden" id="howTo"></div>
-      <div class="host-controls hidden" id="hostControls" aria-label="Host controls">
-        <div class="host-row">
-          <button class="host-btn" id="hostPauseBtn" type="button">Pause</button>
-          <button class="host-btn" id="hostWaitBtn" type="button">Wait</button>
-          <button class="host-btn" id="hostResumeBtn" type="button">Resume</button>
-          <button class="host-btn danger" id="hostEndBtn" type="button">End game</button>
-        </div>
-        <p class="host-hint" id="hostHint"></p>
-      </div>
+      <p id="pauseNote" role="status" hidden>Game paused. Waiting for players to reconnect.</p>
       <div class="table-note hidden" id="tableNote" aria-live="polite">
         <p class="idle-title" id="tableNoteTitle"></p>
         <p class="idle-copy" id="tableNoteCopy"></p>
@@ -1276,15 +1271,31 @@
         <p class="idle-copy">Keep this tab open. Your controls will appear when the game starts.</p>
       </div>
       <div id="controllerContainer"></div>
-      <button id="tableToggle" type="button" aria-expanded="false" aria-controls="tableTools">Reactions &amp; table</button>
+      <button id="tableToggle" type="button" aria-haspopup="dialog" aria-controls="tableMenu">
+        <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#grid"/></svg>
+        Game menu
+      </button>
       <div id="tableTools">
       <div class="reaction-bar hidden" id="reactionBar" aria-label="Send a reaction"></div>
       <p class="reaction-hint hidden" id="reactionHint"></p>
       <button id="rejoin" class="primary hidden">Rejoin table</button>
+      <div class="howto hidden" id="howTo"></div>
+      <div class="host-controls hidden" id="hostControls" aria-label="Host controls">
+        <div class="host-row">
+          <button class="host-btn" id="hostWaitBtn" type="button">Wait</button>
+          <button class="host-btn" id="hostResumeBtn" type="button">Resume</button>
+          <button class="host-btn danger" id="hostEndBtn" type="button">End game</button>
+        </div>
+        <p class="host-hint" id="hostHint"></p>
+      </div>
+      <label id="hapticsField" hidden>Button vibration<input type="checkbox" id="haptics"></label>
       <button class="leave-btn hidden" id="leaveBtn" type="button">Leave table</button>
       </div>
     </section>
   </main>
+  <dialog class="remote" id="tableMenu" aria-labelledby="menuTitle">
+    <header><h2 id="menuTitle">Game menu</h2><button id="closeMenu" aria-label="Close table menu" autofocus><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#x"/></svg></button></header>
+  </dialog>
   <dialog class="remote" id="library" aria-labelledby="libraryTitle">
     <header>
       <h2 id="libraryTitle">Choose a game</h2>

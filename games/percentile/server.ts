@@ -414,7 +414,9 @@ const plugin: GamePlugin = {
         s.guess = normaliseGuess(raw.slider.value * 100);
         return;
       }
-      if (raw?.action === "action" && s.guess !== null) {
+      if (raw?.action === "action") {
+        // Confirming the displayed midpoint is valid without a preceding drag.
+        s.guess ??= 50;
         s.phase = "betting";
         s.timerMs = BET_MS;
       }
@@ -495,6 +497,7 @@ const plugin: GamePlugin = {
     if (index === -1) return { mode: "wait", controllerType: "choice", options: [] };
 
     const base = {
+      prompt: prompt.text,
       round: s.round + 1,
       maxRounds: s.maxRounds,
       yourScore: s.scores[index],

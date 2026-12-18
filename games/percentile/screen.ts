@@ -1,6 +1,5 @@
 /**
  * Percentile — Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * Privacy: the server sends `guess`, `actual`, `delta`, `source` and `year` as
@@ -13,7 +12,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize,
-  drawSynthwaveBackground, drawBentoCard, drawScoreboard, wrapText,
+  drawStageBackground, drawBentoCard, drawScoreboard, wrapText,
 } from "../../client/screen/kit/index.ts";
 
 interface PercentileReveal {
@@ -67,7 +66,7 @@ export function renderPercentile(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
 

@@ -1,11 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TBRN Games">
-  <rect width="64" height="64" rx="14" fill="#0B0820"/>
-  <circle cx="32" cy="30" r="15" fill="#FF2E97"/>
-  <g fill="#0B0820">
-    <rect x="16" y="26" width="32" height="2.5"/>
-    <rect x="16" y="31" width="32" height="3"/>
-    <rect x="16" y="36" width="32" height="3.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#d4fa56"/>
+  <g stroke="#191a1c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M7 44L12 23Q13 17 20 17H44Q51 17 52 23L57 44Q56 54 48 48L41 41H23L15 48Q7 54 7 44Z" fill="#fff9e8"/>
+    <path d="M17 29H27M22 24V34"/>
+    <circle cx="39" cy="32" r="3" fill="#ff6548" stroke-width="2"/><circle cx="45" cy="25" r="3" fill="#ffd04c" stroke-width="2"/>
   </g>
-  <path d="M6 44 H58" stroke="#00E5FF" stroke-width="2"/>
-  <path d="M12 64 L29 44 M52 64 L35 44" stroke="#FF2E97" stroke-opacity="0.55" stroke-width="1"/>
 </svg>

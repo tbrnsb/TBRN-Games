@@ -272,7 +272,7 @@ function drawTicker(
 
   ctx.save();
   roundRect(ctx, x, y, cardWidth, cardHeight, Math.max(10, scaledSize(14, scale)));
-  ctx.fillStyle = "rgba(11, 8, 32, 0.82)";
+  ctx.fillStyle = "rgba(21, 22, 25, 0.82)";
   ctx.fill();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
   ctx.lineWidth = 1;
@@ -294,7 +294,7 @@ function drawTicker(
     const isWaiting = waiting.has(row.name.toLowerCase());
 
     if (isLeader && flash > 0) {
-      ctx.fillStyle = `rgba(255, 179, 71, ${(0.26 * flash).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255, 207, 88, ${(0.26 * flash).toFixed(3)})`;
       roundRect(ctx, x + 4, rowY, cardWidth - 8, rowHeight, 8);
       ctx.fill();
     }
@@ -303,7 +303,7 @@ function drawTicker(
     const badgeY = rowY + (rowHeight - badgeSize) / 2;
     if (isWaiting) {
       const pulse = reducedMotion ? 1 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now / 220));
-      ctx.strokeStyle = `rgba(255, 179, 71, ${pulse.toFixed(3)})`;
+      ctx.strokeStyle = `rgba(255, 207, 88, ${pulse.toFixed(3)})`;
       ctx.lineWidth = 2;
       roundRect(ctx, badgeX - 2, badgeY - 2, badgeSize + 4, badgeSize + 4, 8);
       ctx.stroke();
@@ -386,7 +386,7 @@ function drawWaitingBanner(
 
   const pulse = reducedMotion || !waiting ? 1 : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now / 260));
   roundRect(ctx, x, y, boxWidth, boxHeight, boxHeight / 2);
-  ctx.fillStyle = "rgba(11, 8, 32, 0.86)";
+  ctx.fillStyle = "rgba(21, 22, 25, 0.86)";
   ctx.fill();
   ctx.strokeStyle = accent;
   ctx.globalAlpha = pulse;
@@ -436,7 +436,7 @@ function drawCaption(
 
   ctx.globalAlpha = alpha;
   roundRect(ctx, x, y, boxWidth, boxHeight, Math.max(10, scaledSize(14, scale)));
-  ctx.fillStyle = "rgba(11, 8, 32, 0.9)";
+  ctx.fillStyle = "rgba(21, 22, 25, 0.9)";
   ctx.fill();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
   ctx.lineWidth = 1;
@@ -468,9 +468,9 @@ function drawReveal(
   const fontSize = Math.max(24, scaledSize(44, scale));
 
   ctx.save();
-  ctx.fillStyle = `rgba(0, 229, 255, ${(0.16 * fade).toFixed(3)})`;
+  ctx.fillStyle = `rgba(133, 202, 255, ${(0.16 * fade).toFixed(3)})`;
   ctx.fillRect(0, y, width, bandHeight);
-  ctx.fillStyle = `rgba(0, 229, 255, ${(0.55 * fade).toFixed(3)})`;
+  ctx.fillStyle = `rgba(133, 202, 255, ${(0.55 * fade).toFixed(3)})`;
   ctx.fillRect(0, y, width, 2);
   ctx.fillRect(0, y + bandHeight - 2, width, 2);
 
@@ -494,9 +494,10 @@ export function drawWatchOverlay(
   state: WatchOverlayState,
   now: number,
   reducedMotion: boolean,
+  showTicker = true,
 ): number {
   const scale = scaleForViewport(width, height);
-  const tickerHeight = drawTicker(ctx, width, height, state, now, scale, reducedMotion);
+  const tickerHeight = showTicker ? drawTicker(ctx, width, height, state, now, scale, reducedMotion) : 0;
   drawWaitingBanner(ctx, width, state, now, scale, reducedMotion);
   drawCaption(ctx, width, height, state, now, scale, tickerHeight, reducedMotion);
   drawReveal(ctx, width, height, state, now, scale, reducedMotion);

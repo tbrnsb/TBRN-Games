@@ -1,31 +1,24 @@
-/**
- * TBRN-Games Visual Overhaul — Design Tokens
- * Synthwave + Bento Grid + Swiss Typography
- * All values from DESIGN.md — single source of truth.
- */
+/** TV surfaces and functional accents. Seat colors come from the shared lobby palette. */
 
 import { theme as sharedTheme } from "../../../shared/theme.ts";
 
 // --- Color Palette ---
 export const colors = {
-  // Base
-  bg0: "#0B0820",           // page background
-  bg1: "#140F33",           // panels
-  surface: "#1B1545",       // bento cards
-  surfaceHi: "#2A1F6B",     // raised/active cards
-  border: "rgba(255,255,255,0.08)", // card edges
+  bg0: "#151619",
+  bg1: "#1C1E20",
+  surface: "#222427",
+  surfaceHi: "#313437",
+  border: "#424549",
+  text: "#F6F4E9",
+  textMuted: "#BFC2BC",
 
-  // Text
-  text: "#F5F3FF",          // primary text
-  textMuted: "#A29BCF",     // labels, secondary
-
-  // Accents
-  magenta: "#FF2E97",       // primary accent
-  cyan: "#00E5FF",          // secondary accent
-  violet: "#8B5CF6",        // tertiary, gradients
-  amber: "#FFB347",         // sun, warnings
-  success: "#3DFFA2",       // correct, win
-  danger: "#FF4D6D",        // wrong, lose
+  // Retain the original token names for older plug-ins.
+  magenta: "#D4FA56",
+  cyan: "#85CAFF",
+  violet: "#FF805D",
+  amber: "#FFCF58",
+  success: "#87E9AA",
+  danger: "#FF805D",
 
   // Player colors (always paired with number badge/shape). The eight entries
   // come straight from the shared theme so a kit-rendered scoreboard keeps the
@@ -41,14 +34,6 @@ export const colors = {
     sharedTheme.colors.player[7],  // P8 off-white
   ],
 
-  // Gradient stops
-  gradient: {
-    bgStart: "#0B0820",
-    bgEnd: "#1A0B3B",
-    gridLine: "rgba(255,46,151,0.15)", // magenta at 15%
-    sunStart: "#FFB347",  // amber
-    sunEnd: "#FF2E97",    // magenta
-  },
 } as const;
 
 // --- Typography ---
@@ -63,9 +48,9 @@ export const fonts = {
     family: '"Inter", sans-serif',
     weights: { regular: 400, medium: 500, semibold: 600 },
   },
-  // Orbitron 700: ONLY logo, room code, title cards
+  // Use the same compact letterforms for stage labels and live scores.
   title: {
-    family: '"Orbitron", sans-serif',
+    family: '"Space Grotesk", sans-serif',
     weights: { bold: 700 },
   },
 
@@ -84,7 +69,7 @@ export const spacing = [4, 8, 12, 16, 24, 32, 48] as const;
 
 // --- Border Radius ---
 export const radius = {
-  card: 16,
+  card: 20,
   chip: 10,
   pill: 999,
 } as const;

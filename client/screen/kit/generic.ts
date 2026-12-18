@@ -42,10 +42,12 @@ export interface GenericSlideLayout {
 export interface GenericStroke {
   points: Array<[number, number]>;
   color: string;
+  /** Brush diameter in the controller’s 600-unit drawing space. */
+  width?: number;
 }
 
 const DEFAULT_TEXT = "#F8FAFC";
-const SLIDE_SURFACE = "#1B1545";
+const SLIDE_SURFACE = colors.surface;
 
 function dimension(value: number): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
@@ -191,13 +193,15 @@ export function normaliseStrokes(value: unknown): GenericStroke[] {
   const strokes: GenericStroke[] = [];
   for (const entry of value) {
     let rawPoints: unknown;
-    let color = DEFAULT_TEXT;
+    let color = "#111111";
+    let width: number | undefined;
 
     if (Array.isArray(entry)) {
       rawPoints = entry;
     } else if (entry && typeof entry === "object") {
       const record = entry as Record<string, unknown>;
       rawPoints = record.points;
+      if (record.width === 3 || record.width === 6 || record.width === 12) width = record.width;
       if (typeof record.color === "string" && record.color.trim()) color = record.color;
     }
     if (!Array.isArray(rawPoints)) continue;
@@ -213,7 +217,7 @@ export function normaliseStrokes(value: unknown): GenericStroke[] {
         points.push([clamp01(point[0]), clamp01(point[1])]);
       }
     }
-    if (points.length > 0) strokes.push({ points, color });
+    if (points.length > 0) strokes.push({ points, color, ...(width ? { width } : {}) });
   }
   return strokes;
 }
@@ -250,21 +254,27 @@ export function drawGenericStrokes(
   ctx: CanvasRenderingContext2D,
   rect: GenericRect,
   strokes: readonly GenericStroke[],
+  paper = true,
 ): void {
   ctx.save();
-  ctx.fillStyle = DEFAULT_TEXT;
-  ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.width, rect.height);
+  ctx.clip();
+  if (paper) {
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  }
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(2, Math.round(rect.width / 240));
 
   for (const stroke of strokes) {
+    ctx.lineWidth = Math.max(0.75, rect.width * (stroke.width ?? 6) / 600);
     ctx.strokeStyle = stroke.color;
     ctx.fillStyle = stroke.color;
     if (stroke.points.length === 1) {
       const [x, y] = projectStrokePoint(rect, stroke.points[0]);
       ctx.beginPath();
-      ctx.arc(x, y, ctx.lineWidth, 0, Math.PI * 2);
+      ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2);
       ctx.fill();
       continue;
     }
@@ -277,8 +287,5 @@ export function drawGenericStrokes(
     ctx.stroke();
   }
 
-  ctx.strokeStyle = "rgba(15,23,42,0.25)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
   ctx.restore();
 }

@@ -1,6 +1,5 @@
 /**
  * Darts — Premium Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  *
  * Board coordinates from the server are in board units (±170), so throws map
@@ -9,7 +8,7 @@
 
 import {
   colors, fonts, scaleForViewport, scaledSize,
-  drawSynthwaveBackground,
+  drawStageBackground,
   drawBentoCard, drawScoreboard,
   emitHitBurst, emitScoreBurst, updateParticles, drawParticles,
   createShake, triggerShake, applyShakeTransform,
@@ -94,7 +93,7 @@ export function renderDarts(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -251,20 +250,7 @@ function drawBoard(
 ): void {
   const { cx, cy, r } = boardRect(width, height, scale);
 
-  // Spotlight behind the board instead of a big empty card. Clamp the glow so
-  // the translucent fill never spills past the canvas at 1080p or 720p; the
-  // layout-fit matrix asserts every fill stays inside the canvas.
-  const haloR = Math.min(r * 1.45, cx, width - cx, cy, height - cy);
-  const halo = ctx.createRadialGradient(cx, cy, r * 0.5, cx, cy, haloR);
-  halo.addColorStop(0, "rgba(255,46,151,0.14)");
-  halo.addColorStop(0.65, "rgba(255,46,151,0.05)");
-  halo.addColorStop(1, "rgba(255,46,151,0)");
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "rgba(0,229,255,0.16)";
+  ctx.strokeStyle = colors.border;
   ctx.lineWidth = Math.max(1, scaledSize(2, scale));
   ctx.beginPath();
   ctx.arc(cx, cy, r * 1.06, 0, Math.PI * 2);
@@ -273,9 +259,10 @@ function drawBoard(
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Sectors.
+  // Server scoring starts with 20 at +X and increases clockwise in canvas space.
+  // Keep the scoring rings in board units rather than rounded percentages.
   for (let i = 0; i < 20; i++) {
-    const start = ((-90 - 9 + i * 18) * Math.PI) / 180;
+    const start = ((i * 18 - 9) * Math.PI) / 180;
     const end = start + (18 * Math.PI) / 180;
     const even = i % 2 === 0;
 
@@ -284,13 +271,13 @@ function drawBoard(
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, r, start, end);
     ctx.closePath();
-    ctx.fillStyle = even ? "#1B1545" : "#120D2E";
+    ctx.fillStyle = even ? "#464A47" : "#232528";
     ctx.fill();
 
     // Triple band.
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.63, start, end);
-    ctx.arc(0, 0, r * 0.58, end, start, true);
+    ctx.arc(0, 0, r * 107 / BOARD_R, start, end);
+    ctx.arc(0, 0, r * 99 / BOARD_R, end, start, true);
     ctx.closePath();
     ctx.fillStyle = even ? colors.magenta : colors.cyan;
     ctx.fill();
@@ -298,15 +285,15 @@ function drawBoard(
     // Double band.
     ctx.beginPath();
     ctx.arc(0, 0, r, start, end);
-    ctx.arc(0, 0, r * 0.95, end, start, true);
+    ctx.arc(0, 0, r * 162 / BOARD_R, end, start, true);
     ctx.closePath();
     ctx.fillStyle = even ? colors.magenta : colors.cyan;
     ctx.fill();
 
     // Sector number on the rim, kept upright for readability.
     const mid = (start + end) / 2;
-    ctx.font = `700 ${Math.max(scaledSize(12, scale), r * 0.075)}px ${fonts.display.family}`;
-    ctx.fillStyle = "rgba(245,243,255,0.82)";
+    ctx.font = `700 ${Math.max(scaledSize(12, scale), r * 0.085)}px ${fonts.display.family}`;
+    ctx.fillStyle = colors.text;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(SECTOR_VALUES[i]), Math.cos(mid) * r * 0.87, Math.sin(mid) * r * 0.87);
@@ -315,15 +302,15 @@ function drawBoard(
   // Outer bull + bull.
   ctx.fillStyle = colors.cyan;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.095, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 15.9 / BOARD_R, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = colors.amber;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.04, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 6.35 / BOARD_R, 0, Math.PI * 2);
   ctx.fill();
 
   // Rim.
-  ctx.strokeStyle = "rgba(245,243,255,0.28)";
+  ctx.strokeStyle = "rgba(246,244,233,0.28)";
   ctx.lineWidth = Math.max(1, scaledSize(2, scale));
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);

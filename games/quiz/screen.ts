@@ -1,6 +1,5 @@
 /**
  * Quiz — Premium Screen Renderer
- * Synthwave + Bento Grid + Swiss Typography
  * Uses the shared kit from client/screen/kit/
  */
 
@@ -8,7 +7,7 @@ import {
   // Theme
   colors, fonts, scaleForViewport, scaledSize,
   // Background
-  drawSynthwaveBackground,
+  drawStageBackground,
   // Bento
   drawBentoCard, drawScoreboard,
   // Scoreboard
@@ -79,7 +78,7 @@ export function renderQuiz(ctx: CanvasRenderingContext2D, width: number, height:
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     applyShakeTransform(ctx, rs.shake, now);
     updateParticles(dt);
 
@@ -234,7 +233,7 @@ function renderQuestion(
   const cardY = margin + scaledSize(64, scale);
   const cardH = height * 0.26;
   const cardRect = { x: margin, y: cardY, width: mainWidth, height: cardH };
-  drawBentoCard(ctx, cardRect, { fill: "#171238", stroke: colors.border });
+  drawBentoCard(ctx, cardRect, { fill: colors.surface, stroke: colors.border });
 
   const qSize = Math.max(scaledSize(26, scale), Math.min(scaledSize(46, scale), cardH * 0.3));
   ctx.font = `700 ${qSize}px ${fonts.display.family}`;
@@ -291,7 +290,7 @@ function renderOptions(
     const cy = y + row * (cardH + gap);
 
     const isCorrect = opt.id === correctId;
-    let fill = "rgba(23,18,56,0.97)";
+    let fill: string = colors.surface;
     let stroke: string = colors.border;
     if (revealed) {
       fill = isCorrect ? "#16352B" : "#100C28";
@@ -396,7 +395,7 @@ function renderScoreboard(
       scaledSize(64, scale) * state.scores.length + scaledSize(92, scale),
     ),
   };
-  drawBentoCard(ctx, rect, { fill: "#171238", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   const entries = state.scores.map((s, i) => ({
     name: s.name,

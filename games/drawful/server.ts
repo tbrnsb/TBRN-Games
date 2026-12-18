@@ -15,6 +15,7 @@
  */
 
 import { captionFor } from "../../shared/interlude.ts";
+import { editDrawing, type Stroke } from "../../server/drawing.ts";
 import { roundsOption } from "../../shared/game-options.ts";
 import { playerStatKey } from "../../shared/results.ts";
 import { scalePayout, standingsFromScores, type GameResult } from "../../shared/scoring.ts";
@@ -84,8 +85,6 @@ interface GamePlugin {
   onHostAction?(instance: GameInstance, action: string): boolean;
   results?(instance: GameInstance): GameResult;
 }
-
-interface Stroke { points: Array<[number, number]>; color: string }
 
 type DrawfulMode = "standalone" | "rumble";
 
@@ -412,24 +411,13 @@ const plugin: GamePlugin = {
     const index = inst.players.findIndex((p) => p.id === playerId);
     if (index === -1) return;
     const raw = input as {
-      stroke?: { points?: unknown; color?: unknown };
       action?: unknown;
       text?: unknown;
       choice?: unknown;
     } | null;
 
     if (s.phase === "drawing" && index === s.drawer) {
-      if (raw?.stroke && Array.isArray(raw.stroke.points)) {
-        const points = (raw.stroke.points as unknown[])
-          .filter((pt): pt is [number, number] => Array.isArray(pt) && pt.length === 2 && typeof pt[0] === "number" && typeof pt[1] === "number")
-          .slice(0, 300)
-          .map(([x, y]) => [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))] as [number, number]);
-        if (points.length >= 2) {
-          s.strokes.push({ points, color: typeof raw.stroke.color === "string" ? raw.stroke.color : "#111111" });
-          if (s.strokes.length > 200) s.strokes.shift();
-        }
-        return;
-      }
+      s.strokes = editDrawing(s.strokes, raw);
       if (raw?.action === "action" && s.strokes.length > 0) {
         s.phase = "bluffing";
         s.timerMs = BLUFF_MS;
@@ -583,7 +571,7 @@ const plugin: GamePlugin = {
           ...base,
           mode: "canvas",
           controllerType: "canvas",
-          canvas: { prompt: s.prompt, color: "#111111", disabled: false },
+          canvas: { prompt: s.prompt, color: "#111111", disabled: false, strokes: s.strokes },
         };
       }
       return {

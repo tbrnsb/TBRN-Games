@@ -208,18 +208,30 @@ const plugin: GamePlugin = {
       return;
     }
 
-    const dt = Math.min(Math.max(deltaMs, 0), 2000) / 1000;
-    state.elapsedMs += deltaMs;
-
+    // Stop *all* lanes at the first crossing within this frame. Integrating
+    // the whole frame used to award close finishes to the lowest seat index
+    // and give a later finisher the same progress in the Rumble standings.
+    const remaining = RACE_TIMEOUT_MS - state.elapsedMs;
+    const stepMs = Math.min(Math.max(deltaMs, 0), remaining);
+    const dt = Math.min(stepMs, 2000) / 1000;
+    let crossing = Infinity;
     for (const racer of state.racers) {
+      if (racer.finished || racer.speed <= 0) continue;
+      crossing = Math.min(crossing, (FINISH_DISTANCE - racer.distance) / racer.speed);
+    }
+    const elapsed = Math.min(dt, crossing);
+    state.elapsedMs += crossing <= dt ? crossing * 1000 : stepMs;
+
+    for (const [index, racer] of state.racers.entries()) {
       if (racer.finished) continue;
-      racer.distance += racer.speed * dt;
-      racer.speed *= Math.pow(FRICTION_PER_SEC, dt);
-      if (racer.distance >= FINISH_DISTANCE) {
+      const arrival = racer.speed > 0 ? (FINISH_DISTANCE - racer.distance) / racer.speed : Infinity;
+      racer.distance += racer.speed * elapsed;
+      racer.speed *= Math.pow(FRICTION_PER_SEC, elapsed);
+      if (arrival <= elapsed) {
         racer.distance = FINISH_DISTANCE;
         racer.finished = true;
         if (state.winnerIndex === null) {
-          state.winnerIndex = state.racers.indexOf(racer);
+          state.winnerIndex = index;
           state.phase = "finished";
         }
       }
@@ -289,6 +301,7 @@ const plugin: GamePlugin = {
         taps: racer.taps,
         progress: progressOf(racer),
         label: state.phase === "countdown" ? "READY" : "TAP!",
+        countdown: state.phase === "countdown" ? Math.ceil(state.countdownMs / 1000) : null,
         opponentName: rivalIndex >= 0 ? instance.players[rivalIndex].name : "",
         opponentTaps: rivalIndex >= 0 ? state.racers[rivalIndex].taps : 0,
         finished: state.phase === "finished",

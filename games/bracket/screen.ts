@@ -15,7 +15,7 @@ import {
   fonts,
   scaleForViewport,
   scaledSize,
-  drawSynthwaveBackground,
+  drawStageBackground,
   drawBentoCard,
   drawRoundRect,
   clamp,
@@ -109,7 +109,7 @@ export function renderBracket(
 
   ctx.save();
   try {
-    drawSynthwaveBackground(ctx, { width, height, time: now });
+    drawStageBackground(ctx, { width, height, time: now });
     drawHeader(ctx, width, frame, state, scale);
     drawPrompt(ctx, frame, state, scale);
     if (state.duels.length === 0) {
@@ -169,7 +169,7 @@ function drawPrompt(
     width: frame.bracket.width,
     height: frame.promptH,
   };
-  drawBentoCard(ctx, rect, { fill: "rgba(23,18,56,0.97)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -211,7 +211,7 @@ function drawWritingPanel(
   now: number,
 ): void {
   const rect = frame.bracket;
-  drawBentoCard(ctx, rect, { fill: "rgba(18,13,46,0.86)", stroke: colors.border });
+  drawBentoCard(ctx, rect, { fill: colors.surface, stroke: colors.border });
 
   const total = Math.max(1, state.playerCount);
   const done = clamp(state.submitted, 0, total);
@@ -379,7 +379,7 @@ function drawMatch(
 ): void {
   const active = isCurrent && !duel.done;
   drawBentoCard(ctx, rect, {
-    fill: active ? "rgba(0,229,255,0.12)" : "rgba(18,13,46,0.93)",
+    fill: active ? "rgba(133,202,255,0.12)" : colors.surface,
     stroke: active ? colors.cyan : colors.border,
     lineWidth: active ? Math.max(2, scaledSize(2, scale)) : 1,
   });
@@ -427,7 +427,7 @@ function drawSide(
   const seat = entry !== null ? seatForIndex(entry) : null;
 
   if (isWinner) {
-    ctx.fillStyle = "rgba(61,255,162,0.10)";
+    ctx.fillStyle = "rgba(135,233,170,0.10)";
     drawRoundRect(
       ctx,
       x + scaledSize(4, scale),
@@ -512,7 +512,7 @@ function drawStatus(
   if (!line) return;
 
   drawBentoCard(ctx, rect, {
-    fill: state.finished ? "rgba(61,255,162,0.12)" : "rgba(18,13,46,0.86)",
+    fill: state.finished ? "rgba(135,233,170,0.12)" : colors.surface,
     stroke: state.finished ? colors.success : colors.border,
   });
   ctx.textAlign = "center";
