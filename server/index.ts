@@ -1750,7 +1750,7 @@ async function handleSessionSkip(req: IncomingMessage, res: ServerResponse, url:
 }
 
 function handleSessionEnd(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
-  if (req.method !== "POST" || !/^\/api\/rooms\/[^/]+\/session\/end$/.test(url.pathname)) {
+  if (req.method !== "POST" || !/^\/api\/rooms\/[^/]+\/session\/(end|close)$/.test(url.pathname)) {
     return false;
   }
   const room = roomByParam(url.pathname.split("/")[3]);
@@ -1765,6 +1765,21 @@ function handleSessionEnd(req: IncomingMessage, res: ServerResponse, url: URL): 
   if (!session) {
     res.writeHead(409, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ code: "NO_SESSION", message: "No rumble is running" }));
+    return true;
+  }
+
+  // End crowns a champion. Close releases the finished session for standalone
+  // play, leaving its on-disk result intact and resetting every connected UI.
+  if (url.pathname.endsWith("/close")) {
+    if (session.status !== "finished" || room.status !== "lobby") {
+      res.writeHead(409, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ code: "SESSION_ACTIVE", message: "Finish the rumble first" }));
+      return true;
+    }
+    roomSessions.delete(room.id);
+    broadcastSession(room);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ success: true, session: null }));
     return true;
   }
 

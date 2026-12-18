@@ -571,9 +571,8 @@ async function belowMinimumScenario(
       `${label} the first game frame arrives (phase not known yet)`,
     );
     const phase0 = observer.game.screen.phase;
-    const frozenTimer = observer.game.screen[timerKey];
     assert.strictEqual(
-      typeof frozenTimer,
+      typeof observer.game.screen[timerKey],
       "number",
       `${label}/${phase0} the screen exposes the ${timerKey} clock`,
     );
@@ -602,6 +601,9 @@ async function belowMinimumScenario(
 
     // Frozen: the platform sends no frames while paused, so the clock and
     // phase of the last delivered frame must not move.
+    // A final tick can arrive between closing the socket and receiving the
+    // pause broadcast. Compare from the instant the pause is observable.
+    const frozenTimer = observer.game.screen[timerKey];
     const frozenFrames = observer.frames;
     await sleep(400);
     assert.strictEqual(

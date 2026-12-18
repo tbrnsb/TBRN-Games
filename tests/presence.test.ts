@@ -10,6 +10,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert";
 import { WebSocket } from "ws";
+import { waitForJoin } from "./fixtures/join-result.ts";
 import { startServer, type ServerFixture } from "./fixtures/server-fixture.ts";
 import { REACTIONS, isReaction, reactionById } from "../shared/reactions.ts";
 
@@ -39,19 +40,15 @@ function joinPhone(wsUrl: string, name: string, roomId = "", rejoinToken = ""): 
     if (msg.type === "reaction") phone.reactions.push(msg.payload);
     if (msg.type === "error") phone.errors.push(msg.payload.code);
   });
-  return new Promise((resolve, reject) => {
-    ws.on("open", () => {
-      ws.send(JSON.stringify({
-        type: "join",
-        roomId,
-        timestamp: Date.now(),
-        payload: { name, rejoinToken: rejoinToken || undefined },
-      }));
-      resolve(phone);
-    });
-    ws.on("error", reject);
-    setTimeout(() => reject(new Error("phone connect timeout")), 5000);
+  ws.on("open", () => {
+    ws.send(JSON.stringify({
+      type: "join",
+      roomId,
+      timestamp: Date.now(),
+      payload: { name, rejoinToken: rejoinToken || undefined },
+    }));
   });
+  return waitForJoin(phone);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

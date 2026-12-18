@@ -98,6 +98,28 @@ describe("Royal Rumble server flow", () => {
     }
   });
 
+  void test("only the host can dismiss a finale and start a standalone game", async () => {
+    const bots = await createBots(3, wsUrl, "Encore");
+    const screen = await connectScreen(wsUrl, bots[0].roomId);
+    const base = `${httpUrl}/api/rooms/${bots[0].roomId}`;
+    const post = (path: string, data = {}) => fetch(base + path, {
+      method: "POST", headers: hostHeaders(screen), body: JSON.stringify(data),
+    });
+    try {
+      assert.strictEqual((await post("/session/start", { presetId: RUMBLE_PRESETS[0].id })).status, 200);
+      assert.strictEqual((await post("/session/close")).status, 409, "cannot bypass a running session");
+      assert.strictEqual((await post("/session/end")).status, 200);
+      await bots[0].waitForSession(p => p.session?.status === "finished");
+      assert.strictEqual((await fetch(base + "/session/close", { method: "POST" })).status, 403);
+      assert.strictEqual((await post("/session/close")).status, 200);
+      await bots[0].waitForSession(p => p.session === null);
+      assert.strictEqual((await post("/start", { gameId: "quiz" })).status, 200);
+    } finally {
+      screen.close();
+      for (const bot of bots) bot.disconnect();
+    }
+  });
+
   test("finish, interlude, next, skip, vote no-op and end-early", async () => {
     const bots = await createBots(3, wsUrl, "RumbleBot");
     const screen = await connectScreen(wsUrl, bots[0].roomId);
