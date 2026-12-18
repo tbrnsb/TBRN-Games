@@ -44,6 +44,4 @@ for the optional Playwright and Chromium setup.
 1. Check the camera join flow, vibration and touch gestures on physical
    phones, including mobile Safari.
 2. Play a full Rumble over Wi-Fi with intermittent connections.
-3. Check Windows and Ubuntu CI after an authorized push.
-
-No push, merge or tag was requested.
+3. Check Ubuntu and Windows CI on the pushed branch.

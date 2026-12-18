@@ -35,11 +35,11 @@ Open `http://localhost:3000` on the laptop. The screen shows a QR code. Players 
 
 Rooms hold up to eight players. Browse the library or filter by category, title, favorites and current player count. **Surprise me** picks a playable game from your results. Open its preview to see the rules and any settings, then start when everyone is ready. See [the game guide](GAMES.md) for details.
 
-The first phone to join is the host. Keep the TV screen open and tap **Choose a game** on that phone to start a standalone game. Favorites stay in the browser where you saved them. The phone can toggle Fast Quiz. Use the TV to customize Poker or Guess the Imposter, or to run Royal Rumble.
+The first phone to join is the host. Keep the TV on the lobby and tap **Choose a game** on that phone to search the library, read the rules and start a standalone game. Favorites stay in the browser where you saved them. The host phone can toggle Fast Quiz. Use the TV to customize Poker or Guess the Imposter, or to run Royal Rumble.
 
 If the QR points to the wrong network, select the phone network in TV settings. Click the address beneath the room code to copy the full invite. The preview above uses a sample room. Scan the code on your live screen.
 
-On the laptop, press `/` to search. Focus a game and use the arrow keys to move between covers. Home and End jump to the first and last results. Use Page Up, Page Down or the buttons below the shelf to turn a page. The host phone keeps all results in one scrolling list.
+On the laptop, press `/` to search. Focus a game and use the arrow keys to move between covers. Home and End jump to the first and last results. Use Page Up, Page Down or the buttons below the shelf to turn a page. At 1440 × 900 each page shows eight covers. Changing a search or filter starts again at page one. The host phone keeps all results in one scrolling list.
 
 ## Phone controls
 
@@ -49,11 +49,11 @@ Use **Game menu** for instructions, reactions, host controls and leaving the tab
 
 ## Royal Rumble
 
-Pick one of five preset playlists and the platform builds the night. The host screen shows the playlist, the next game, and a live points table. Each game awards placement points, the last game pays double, and the finale crowns a champion with awards drawn from the night's stats. The host can swap a game, skip a game or end the night early.
+Pick one of five preset playlists. The host screen shows the playlist, the next game and a live points table. Each game awards placement points, the last game pays double, and the finale crowns a champion with awards from the night's stats. The host can swap a game, skip a game or end the night early.
 
 ## Phones and reconnects
 
-Phones join by QR or room code. A dropped phone keeps its seat and can rejoin with the same link. Someone who joins mid-game watches as a spectator and plays from the next round. Players can leave without losing their Rumble points. When too few active players remain, play pauses automatically. The host can extend the wait. Play resumes once enough players return.
+Phones join by QR or room code. A dropped phone keeps its seat and can rejoin with the same link. Someone who joins mid-game watches as a spectator and plays from the next round. Players can leave without losing their Rumble points. The server pauses play when too few active players remain. The host can extend the wait, and play resumes once enough players return.
 
 ## HTTPS (optional)
 
@@ -64,7 +64,7 @@ mkcert localhost 192.168.1.50
 TLS_CERT=./localhost+1.pem TLS_KEY=./localhost+1-key.pem npm start
 ```
 
-The screen and controllers switch to `https` and `wss` automatically.
+The server serves the screen and controllers over `https` and `wss`.
 
 On Windows PowerShell, set the variables for the session, then start the server. Use a backslash path:
 
@@ -77,7 +77,7 @@ $env:TLS_CERT=".\localhost+1.pem"; $env:TLS_KEY=".\localhost+1-key.pem"; npm sta
 ```bash
 npm test                # full test suite
 npm run smoke           # boot the server and check the pages it serves
-npx tsc --noEmit        # type check
+npm run typecheck       # type check
 npm run lint            # ESLint
 npm run probe           # every enabled game at every player count
 npm run probe -- --all  # include retired games
@@ -88,7 +88,7 @@ npm run probe -- --all  # include retired games
 With the app running, these optional checks use Playwright and Chromium.
 Set `CHROMIUM_PATH` to a system Chromium executable if needed. For an
 external Playwright install, set `PLAYWRIGHT_PATH` and `PLAYWRIGHT_MODULE`
-to its absolute `index.mjs` path. No extra packages are needed to play.
+to its absolute `index.mjs` path. Playing the games needs no extra packages.
 
 ```sh
 node scripts/check-lobby.mjs http://localhost:3000
