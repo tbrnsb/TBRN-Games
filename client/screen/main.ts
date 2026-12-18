@@ -14,7 +14,10 @@ import { GAME_CATALOG, gameAvailability } from "../../shared/game-catalog.ts";
 import { RUMBLE_PRESETS } from "../../shared/rumble-presets.ts";
 import { SEATS, seatForIndex, type SeatIdentity } from "../../shared/seat-identity.ts";
 import { interludeCard, standingsMovement, type MovementDirection } from "../../shared/interlude.ts";
-import { stageScale } from "./layout.ts";
+import { createShelf, gameName, type GameManifestLite } from "./shelf.ts";
+import { createInvite } from "./invite.ts";
+import { participantCount, coverUrl } from "./library.ts";
+import { greeting } from "../assets/mascot/wave.ts";
 import {
   drawGenericSlide,
   drawGenericStrokes,
@@ -115,20 +118,6 @@ const seatByPlayerId = new Map<string, SeatIdentity>();
 const seatByPlayerName = new Map<string, SeatIdentity>();
 const playerIdByName = new Map<string, string>();
 
-interface GameManifestLite {
-  id: string;
-  name: string;
-  displayName?: string;
-  minPlayers: number;
-  maxPlayers: number;
-  description: string;
-}
-
-/** User-facing name for a game: catalog display name, then manifest name. */
-function gameName(game: GameManifestLite): string {
-  return GAME_CATALOG[game.id]?.displayName ?? game.displayName ?? game.name;
-}
-
 /** Why this game cannot be played right now, or null when it fits. */
 function unavailableReason(game: GameManifestLite): string | null {
   const entry = GAME_CATALOG[game.id];
@@ -139,11 +128,19 @@ function unavailableReason(game: GameManifestLite): string | null {
 const canvas = document.getElementById("gameCanvas") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 const lobby = document.getElementById("lobby")!;
-const lobbyStage = document.getElementById("lobbyStage")!;
 const playing = document.getElementById("playing")!;
-const qrImg = document.getElementById("qrCode") as HTMLImageElement;
-const urlFallback = document.getElementById("urlFallback")!;
-let qrGenerated = false;
+const preview = document.querySelector<HTMLDialogElement>("#preview")!;
+const live = document.getElementById("live")!;
+const launchError = document.getElementById("launchError")!;
+const greet = greeting(document.querySelector<HTMLElement>(".mascot")!);
+let noticeTimer: ReturnType<typeof setTimeout>;
+function notify(message: string) {
+  const notice = document.getElementById("notice")!;
+  notice.textContent = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice.textContent = ""; }, 3200);
+}
+const showInvite = createInvite(notify);
 const _roomCodeEl = document.getElementById("roomCode")!;
 const _playersList = document.getElementById("playersList")!;
 const startBtn = document.getElementById("startGameBtn") as HTMLButtonElement;
@@ -155,7 +152,7 @@ const launchBar = document.getElementById("launchBar")!;
 const shelfHead = document.getElementById("shelfHead")!;
 const endGameBtn = document.getElementById("endGameBtn") as HTMLButtonElement;
 const rumbleBtn = document.getElementById("rumbleBtn") as HTMLButtonElement;
-const rumbleSetup = document.getElementById("rumbleSetup")!;
+const rumbleSetup = document.querySelector<HTMLDialogElement>("#rumbleSetup")!;
 const rumblePresetsEl = document.getElementById("rumblePresets")!;
 const rumbleDoubleEl = document.getElementById("rumbleDouble") as HTMLInputElement;
 const rumbleCancel = document.getElementById("rumbleCancel") as HTMLButtonElement;
@@ -244,7 +241,21 @@ startBtn.disabled = true;
 // --- Host settings (sound + speech) ---
 
 /** Reflect the current preferences and capabilities in the settings panel. */
+const mute = document.getElementById("mute")!;
+mute.onclick = () => soundToggle.click();
+const fullscreen = document.getElementById("fullscreen")!;
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { notify("Full screen is unavailable in this browser."); }
+};
+document.onfullscreenchange = () => fullscreen.setAttribute("aria-pressed", String(!!document.fullscreenElement));
+
 function applySettingControls(): void {
+  mute.setAttribute("aria-pressed", String(soundEnabled));
+  mute.querySelector("use")!.setAttribute("href", "/assets/icons.svg#" + (soundEnabled ? "volume" : "mute"));
   soundToggle.checked = soundEnabled;
   speechToggle.checked = speechEnabled;
   speechToggle.disabled = !speechOk;
@@ -281,6 +292,7 @@ document.addEventListener("keydown", (event) => {
 
 soundToggle.addEventListener("change", () => {
   soundEnabled = soundToggle.checked;
+  applySettingControls();
   saveSoundEnabled(settingsStorage, soundEnabled);
   // Audible confirmation that the setting took effect.
   if (soundEnabled) playCue("vote");
@@ -383,9 +395,11 @@ async function loadGames(): Promise<void> {
   try {
     const res = await fetch("/api/games");
     const data = (await res.json()) as { games: GameManifestLite[] };
-    manifests = data.games ?? [];
-    gameCountEl.textContent = `${manifests.length} installed`;
-    renderPicker();
+    // Surface the fastest games first, keeping a stable order as the room fills.
+    manifests = (data.games ?? []).sort((a, b) =>
+      (GAME_CATALOG[a.id]?.minutes.standalone ?? Infinity) - (GAME_CATALOG[b.id]?.minutes.standalone ?? Infinity)
+      || a.minPlayers - b.minPlayers);
+    shelf.load(manifests);
     updateLaunchBar();
   } catch (e) {
     console.error("[Screen] Failed to load games", e);
@@ -393,44 +407,20 @@ async function loadGames(): Promise<void> {
   }
 }
 
-function renderPicker(): void {
-  picker.innerHTML = "";
-
-  for (const g of manifests) {
-    const reason = unavailableReason(g);
-    const available = reason === null;
-    const selected = selectedGameId === g.id;
-
-    const tile = document.createElement("button");
-    tile.type = "button";
-    tile.className = `game-tile${selected ? " selected" : ""}`;
-    tile.disabled = !available;
-    tile.dataset.game = g.id;
-    if (reason) tile.title = `${capitalise(reason)} — ${playerCount} at the table`;
-
-    const dots = Array.from(
-      { length: g.maxPlayers },
-      (_, i) => `<i class="${i < g.minPlayers ? "on" : ""}"></i>`,
-    ).join("");
-
-    const meta = available
-      ? `<span class="dots" aria-hidden="true">${dots}</span><span>${g.minPlayers}–${g.maxPlayers}</span>`
-      : `<span>${capitalise(reason)}</span>`;
-
-    tile.innerHTML = `
-      <span class="name">${escapeHtml(gameName(g))}</span>
-      <span class="meta">${meta}</span>
-      <span class="desc">${escapeHtml(g.description)}</span>
-    `;
-
-    tile.addEventListener("click", () => {
-      selectedGameId = g.id;
-      renderPicker();
-      updateLaunchBar();
-    });
-    picker.appendChild(tile);
-  }
-}
+const shelf = createShelf(settingsStorage, game => {
+  selectedGameId = game.id;
+  launchError.textContent = "";
+  const meta = GAME_CATALOG[game.id];
+  document.querySelector<HTMLImageElement>("#cover")!.src = coverUrl(game.id);
+  document.getElementById("details")!.textContent =
+    `${game.minPlayers}–${game.maxPlayers} players` + (meta ? ` · ${capitalise(meta.kind)} · About ${meta.minutes.standalone} min` : "");
+  document.getElementById("description")!.textContent = game.description;
+  updateLaunchBar();
+  preview.showModal();
+  preview.scrollTop = 0;
+}, notify);
+document.getElementById("back")!.onclick = () => preview.close();
+let starting = false;
 
 function capitalise(text: string): string {
   return text.length > 0 ? text.charAt(0).toUpperCase() + text.slice(1) : text;
@@ -455,8 +445,11 @@ function updateLaunchBar(): void {
     return;
   }
 
-  if (!reachable) {
-    startBtn.textContent = capitalise(unavailableReason(game) ?? "not playable");
+  if (!reachable || !live.classList.contains("online") || starting) {
+    startBtn.textContent = starting ? "Starting…" : !live.classList.contains("online") ? "Reconnecting…"
+      : playerCount < game.minPlayers
+        ? `Waiting for ${game.minPlayers - playerCount} more player${game.minPlayers - playerCount === 1 ? "" : "s"}`
+        : `Up to ${game.maxPlayers} players`;
     startBtn.disabled = true;
     return;
   }
@@ -476,15 +469,20 @@ function applySession(view: SessionView | null): void {
   // Ending a paused Rumble round skips to the next game instead of ending it.
   pauseEndBtn.textContent = view?.status === "playing" ? "Skip to next game" : "End game";
   const inSession = view !== null;
+  if (inSession) {
+    preview.close();
+    rumbleSetup.close();
+  }
   picker.classList.toggle("hidden", inSession);
   launchBar.classList.toggle("hidden", inSession);
   guessSettingsPanel.classList.toggle("hidden", inSession || selectedGameId !== "guessimposter");
   shelfHead.classList.toggle("hidden", inSession);
   rumbleBtn.classList.toggle("hidden", inSession);
   gameCountEl.classList.toggle("hidden", inSession);
-  rumbleSetup.classList.add("hidden");
 
   if (!view) {
+    startBtn.classList.remove("hidden");
+    updateLaunchBar();
     sessionPanel.classList.add("hidden");
     sessionFinal.classList.add("hidden");
     return;
@@ -504,12 +502,7 @@ function applySession(view: SessionView | null): void {
 
 /** Connected, non-spectator players, matching the server's active count. */
 function activeParticipantCount(): number {
-  return roomPlayers.filter(
-    (player) =>
-      player.connected !== false &&
-      !player.spectator &&
-      (player.presence === undefined || player.presence === "active"),
-  ).length;
+  return participantCount(roomPlayers);
 }
 
 /** Catalog display name for an id, or null when the id is unknown. */
@@ -741,12 +734,29 @@ async function requestSessionEnd(): Promise<SessionView | null> {
 async function endRumble(): Promise<void> {
   const session = await requestSessionEnd();
   if (session) applySession(session);
+  else notify("Could not end the rumble. Check your connection and retry.");
 }
 
 /** Leave the finale for the normal lobby without deleting the finished result. */
-async function closeSession(): Promise<void> {
-  await requestSessionEnd();
-  applySession(null);
+async function closeSession(): Promise<boolean> {
+  sessionCloseBtn.disabled = sessionNewBtn.disabled = true;
+  try {
+    const res = await fetch(`/api/rooms/${roomId}/session/close`, {
+      method: "POST",
+      headers: { "x-host-token": hostToken },
+    });
+    if (!res.ok) {
+      notify("Could not close the finale. Check the room and retry.");
+      return false;
+    }
+    applySession(null);
+    return true;
+  } catch {
+    notify("Could not reach the server. Check your connection and retry.");
+    return false;
+  } finally {
+    sessionCloseBtn.disabled = sessionNewBtn.disabled = false;
+  }
 }
 
 /** Start the resolved game for the current interlude slot. */
@@ -871,11 +881,12 @@ function openRumbleSetup(): void {
   rumbleError.textContent = "";
   rumbleError.classList.remove("error");
   renderPresetPicker();
-  rumbleSetup.classList.remove("hidden");
+  rumbleSetup.showModal();
+  rumbleSetup.scrollTop = 0;
 }
 
 function closeRumbleSetup(): void {
-  rumbleSetup.classList.add("hidden");
+  rumbleSetup.close();
 }
 
 function escapeHtml(value: unknown): string {
@@ -916,6 +927,9 @@ function connect() {
   };
 
   ws.onclose = () => {
+    live.textContent = "Reconnecting…";
+    live.classList.remove("online");
+    updateLaunchBar();
     console.log("[Screen] Disconnected, reconnecting in 3s...");
     setTimeout(connect, 3000);
   };
@@ -952,6 +966,8 @@ function clearResultsHold(): void {
 
 function handleMessage(msg: ServerMessage) {
   if (msg.type === MESSAGE_TYPES.JOINED) {    const m = msg as ServerMessage & { type: "joined"; payload: { playerId: string; rejoinToken: string; roomState: RoomState; hostToken?: string } };
+    live.textContent = "Room online";
+    live.classList.add("online");
     roomId = m.roomId;
     if (typeof m.payload.hostToken === "string" && m.payload.hostToken) {
       hostToken = m.payload.hostToken;
@@ -964,22 +980,7 @@ function handleMessage(msg: ServerMessage) {
     codeEl.textContent = roomState.code ?? "----";
     updatePlayers(roomState.players ?? [], roomState.status ?? "lobby", roomState.gameId ?? null);
     updatePauseOverlay(roomState);
-    // Generate the QR once. `img.src` is already the page URL for src="", so
-    // use an explicit flag instead of checking the property.
-    if (!qrGenerated) {
-      fetch("/api/lan-urls").then(r => r.json()).then(data => {
-        const urls: string[] = data.urls ?? [];
-        if (urls.length > 0 && roomId) {
-          const joinUrl = `${urls[0]}/controller?room=${encodeURIComponent(roomId)}`;
-          qrImg.src = `/api/qr?data=${encodeURIComponent(joinUrl)}`;
-          qrImg.classList.remove("hidden");
-          qrGenerated = true;
-          // Show the address without the scheme; the room code above already
-          // carries the part a person needs to read out loud.
-          urlFallback.textContent = joinUrl.replace(/^https?:\/\//, "");
-        }
-      }).catch(e => console.error("[Screen] LAN URL fetch failed", e));
-    }
+    void showInvite(roomId);
   } else if (msg.type === MESSAGE_TYPES.ROOM_STATE) {
     const m = msg as ServerMessage & { type: "roomState"; payload: RoomState | { roomState?: RoomState } };
     const rs = m.payload;
@@ -1132,7 +1133,11 @@ function updatePlayers(
   status: string,
   gameId: string | null,
 ): void {
-  playerCount = players.length;
+  const count = participantCount(players);
+  if (count > playerCount) greet();
+  playerCount = count;
+  shelf.updatePlayers(count);
+  document.getElementById("waiting")!.classList.toggle("hidden", players.length > 0);
   playerCountEl.textContent = String(playerCount);
   roomPlayers = players;
 
@@ -1150,8 +1155,6 @@ function updatePlayers(
 
   const list = getPlayersList();
   list.innerHTML = "";
-  // Always show all eight seats so the table layout does not jump as phones
-  // join. Seats are addressed by their stable index, not array position.
   for (let i = 0; i < SEATS.length; i++) {
     const p = bySeat.get(i);
     const el = document.createElement("div");
@@ -1165,10 +1168,7 @@ function updatePlayers(
         <span class="nm" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
         <span class="st">${presence === "active" ? "" : presence}</span>
       `;
-    } else {
-      el.className = "seat empty";
-      el.innerHTML = `<span class="swatch">+</span><span class="nm">Empty seat</span>`;
-    }
+    } else continue;
     list.appendChild(el);
   }
 
@@ -1179,15 +1179,6 @@ function updatePlayers(
   if (status !== "playing") resetEndGameButton();
   updateLaunchBar();
   if (sessionView && sessionView.status !== "finished") renderSession(sessionView);
-  if (manifests.length > 0) {
-    gameCountEl.textContent =
-      playerCount === 0
-        ? `${manifests.length} games. Scan to unlock.`
-        : `${manifests.length} installed`;
-  }
-  if (status === "lobby") {
-    renderPicker();
-  }
   void gameId;
 }
 
@@ -1352,17 +1343,11 @@ function showLobby() {
   playing.classList.add("hidden");
   endGameBtn.classList.add("hidden");
   resetEndGameButton();
-  fitLobby();
-}
-
-/** Scale the 1280×666 lobby stage to the space the page gives it. */
-function fitLobby(): void {
-  const rect = lobby.getBoundingClientRect();
-  if (rect.width < 2 || rect.height < 2) return;
-  lobbyStage.style.transform = `scale(${stageScale(rect.width, rect.height)})`;
 }
 
 function showPlaying() {
+  preview.close();
+  rumbleSetup.close();
   dismissInterlude();
   const wasHidden = playing.classList.contains("hidden");
   lobby.classList.add("hidden");
@@ -1372,8 +1357,10 @@ function showPlaying() {
 }
 
 startBtn.addEventListener("click", async () => {
-  if (!selectedGameId || !roomId) return;
-  startBtn.disabled = true;
+  if (!selectedGameId || !roomId || starting || !selectedGameReachable()) return;
+  starting = true;
+  launchError.textContent = "";
+  updateLaunchBar();
   try {
     const res = await fetch(`/api/rooms/${roomId}/start`, {
       method: "POST",
@@ -1382,18 +1369,19 @@ startBtn.addEventListener("click", async () => {
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { message?: string };
-      console.error("[Screen] Start failed:", body.message ?? res.status);
-      startBtn.disabled = false;
-    }
-  } catch (e) {
-    console.error("[Screen] Start request failed", e);
-    startBtn.disabled = false;
+      launchError.textContent = body.message ?? "Could not start this game. Try again.";
+    } else preview.close();
+  } catch {
+    launchError.textContent = "Could not reach the server. Check your connection and retry.";
+  } finally {
+    starting = false;
+    updateLaunchBar();
   }
 });
 
 // --- Rumble controls ---
 rumbleBtn.addEventListener("click", () => {
-  if (rumbleSetup.classList.contains("hidden")) openRumbleSetup();
+  if (!rumbleSetup.open) openRumbleSetup();
   else closeRumbleSetup();
 });
 
@@ -1402,6 +1390,7 @@ rumblePresetsEl.addEventListener("click", (event) => {
   if (!button?.dataset.preset) return;
   selectedPresetId = button.dataset.preset;
   renderPresetPicker();
+  rumblePresetsEl.querySelector<HTMLButtonElement>(".on")?.focus();
 });
 
 rumbleCancel.addEventListener("click", closeRumbleSetup);
@@ -1411,8 +1400,7 @@ sessionNextBtn.addEventListener("click", () => void startNextGame());
 sessionSwapBtn.addEventListener("click", () => void swapNextGame());
 sessionCloseBtn.addEventListener("click", () => void closeSession());
 sessionNewBtn.addEventListener("click", async () => {
-  await closeSession();
-  openRumbleSetup();
+  if (await closeSession()) openRumbleSetup();
 });
 
 endGameBtn.addEventListener("click", () => {
@@ -1901,8 +1889,7 @@ function resizeCanvas() {
 }
 
 window.addEventListener("resize", () => {
-  if (playing.classList.contains("hidden")) fitLobby();
-  else resizeCanvas();
+  if (!playing.classList.contains("hidden")) resizeCanvas();
 });
 
 // Restore the screen's room (keeps the room code stable across refreshes).
@@ -1912,5 +1899,4 @@ try {
 } catch { /* ignore */ }
 
 loadGames();
-fitLobby();
 connect();

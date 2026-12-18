@@ -1,24 +1,43 @@
 # TBRN Games handoff
 
-## Current phase
-Local party lobby and Rumble recovery on Games-expansion. The previous commit
-is eafc7fb. This change adds the server side of finale dismissal.
+## Current state
+
+Games-expansion, local arcade library and controller refresh. The previous
+commit is e4cff91, which fixed finished Rumble dismissal and join fixtures.
+The current change delivers the matching clients and documentation. See
+[CHANGES.md](CHANGES.md) for the complete change list and verification.
 
 ## Done
-- A host can POST to /api/rooms/:roomId/session/close to dismiss a finished
-  Rumble, broadcast the empty session to screens and phones and unblock
-  standalone play. The saved result stays on disk.
-- Regression tests cover premature close, unauthorized close, returning to the
-  lobby and launching Quiz. Socket fixtures wait for a join response before
-  exposing room IDs. Pause checks compare timers from the pause broadcast.
 
-## In progress and next steps
-1. Land the redesigned host library and matching phone controller.
-2. Record the UI checks and generated media credits.
-3. Check the published CI matrix after the owner pushes.
+- All 22 enabled games have original local cover art. The host library
+  supports search, categories, Playable, favorites, previews and Surprise me.
+- Network selection, short address, copy invite, connection state, fullscreen,
+  sound control and player counts share the host toolbar and join panel.
+- Phones have a new join flow, expired QR recovery, a live lobby summary,
+  a collapsible table menu during play and explicit leave and rejoin actions.
+- The finished Rumble dismissal returns both clients to standalone play.
+- Oil Motion uses a 12-frame local sprite with a reduced-motion fallback.
+  See motion/README.md and CREDITS.md for production notes.
+- The server remains authoritative. Game rules and scoring are unchanged.
 
-## Verification
-Use Node 26, npm ci, npm start. Run npm test, npm run typecheck, npm run lint,
-npm run smoke and npm run probe -- --all. Timing-sensitive socket tests can
-fail under heavy load. The suite passed locally using three test workers.
-No game rules or scoring changed. No open product decisions.
+## Run and check
+
+Use Node 26 or newer, npm ci, npm start, then open http://localhost:3000.
+The laptop and phones must share a network. No separate build is needed.
+
+- npm test passed 1,035 tests. Earlier runs under load saw timing failures.
+- npm run typecheck and npm run smoke passed.
+- npm run lint reported zero errors and 1,087 warnings.
+- npm run probe -- --all passed all 176 runs.
+- Chromium passed a host and three simulated phones, including the Rumble
+  finale, returning to Quiz, reactions, disconnect, leave and rejoin.
+
+## In progress and next three actions
+
+No ongoing implementation or pending decisions. Follow-up checks for release:
+
+1. Exercise the camera QR flow on physical phones and a real hotspot.
+2. Check Windows and Ubuntu CI after a push authorized by the owner.
+3. Address the existing lint warnings separately.
+
+No push, merge or tag was requested.

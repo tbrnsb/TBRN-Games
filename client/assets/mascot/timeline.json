@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "fps": 16,
+  "frameDuration": 0.0625,
+  "initialState": "rest",
+  "states": [
+    {
+      "id": "rest",
+      "hold": 0
+    },
+    {
+      "id": "greeted",
+      "hold": 0.6875
+    }
+  ],
+  "segments": [
+    {
+      "id": "wave",
+      "from": "rest",
+      "to": "greeted",
+      "start": 0,
+      "hold": 0.6875,
+      "endExclusive": 0.75,
+      "curve": {
+        "type": "constant",
+        "rate": 1
+      }
+    }
+  ]
+}

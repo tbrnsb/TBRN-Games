@@ -141,6 +141,20 @@ async function main() {
       expect(!ids.includes("archery"), "retired archery still appears in the roster");
     });
 
+    await check("lobby media and motion files are served locally", async () => {
+      for (const [path, mime] of [
+        ["/assets/covers/quiz.webp", "image/webp"],
+        ["/assets/mascot/wave.png", "image/png"],
+        ["/assets/mascot/timeline.json", "application/json"],
+        ["/assets/arcade.css", "text/css"],
+        ["/assets/icons.svg", "image/svg+xml"],
+      ]) {
+        const res = await fetch(baseUrl + path);
+        expect(res.ok && res.headers.get("content-type")?.startsWith(mime), path);
+        expect((await res.arrayBuffer()).byteLength > 0, path + " was empty");
+      }
+    });
+
     await check("/assets/fonts/inter-latin-400-normal.woff2 serves a font", async () => {
       const { res } = await fetchBody(baseUrl, "/assets/fonts/inter-latin-400-normal.woff2");
       expect(res.status === 200, `expected 200, got ${res.status}`);

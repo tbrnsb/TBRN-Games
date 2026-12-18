@@ -1,0 +1,54 @@
+{
+  "display": {
+    "width": 48,
+    "height": 40,
+    "dpr": 2.0
+  },
+  "requiredCell": {
+    "width": 96,
+    "height": 80
+  },
+  "frames": 12,
+  "texture": {
+    "maxSize": 4096,
+    "columnsPerSheet": 42,
+    "rowsPerSheet": 51,
+    "framesPerSheet": 2142,
+    "sheetCount": 1
+  },
+  "decodedFrameMemoryMiB": 0.4,
+  "sourceCheck": null,
+  "cellCheck": {
+    "width": 96,
+    "height": 80,
+    "required_width": 96,
+    "required_height": 80,
+    "width_ratio": 1.0,
+    "height_ratio": 1.0,
+    "passes": true
+  },
+  "temporalCheck": null,
+  "driver": "state",
+  "parameterSpace": "discrete",
+  "timeControl": "segment-play",
+  "access": "random",
+  "backgroundOwner": "page",
+  "delivery": {
+    "selected": "alpha-atlas",
+    "reasonCodes": [
+      "discrete-states-need-independent-assets"
+    ],
+    "atlasWithinBudget": true,
+    "thresholds": {
+      "atlasMaxSheets": 1,
+      "atlasMaxDecodedMemoryMiB": 192.0,
+      "linearVideoMinFrames": 180
+    }
+  },
+  "runtime": {
+    "renderer": "css-alpha-atlas",
+    "controller": "segment-playback"
+  },
+  "failures": [],
+  "passes": true
+}

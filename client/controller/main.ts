@@ -8,6 +8,8 @@
  */
 
 import type { ClientMessage, ServerMessage, ControllerType, PlayerPresence, RoomState, RoomPause, SessionView } from "../../shared/types.ts";
+import { joinTarget } from "./join-target.ts";
+import { greeting } from "../assets/mascot/wave.ts";
 import { MESSAGE_TYPES } from "../../shared/constants.js";
 import { getLayout } from "../../shared/controllers.ts";
 import type { ControllerLayout } from "../../shared/controllers.ts";
@@ -50,6 +52,7 @@ const nameInput = document.getElementById("nameInput") as HTMLInputElement;
 const codeInput = document.getElementById("codeInput") as HTMLInputElement;
 const codeField = document.getElementById("codeField")!;
 const roomLinked = document.getElementById("roomLinked")!;
+const changeRoom = document.querySelector<HTMLButtonElement>("#changeRoom")!;
 const joinError = document.getElementById("joinError")!;
 const joinHint = document.getElementById("joinHint")!;
 const joinBtn = document.getElementById("joinBtn") as HTMLButtonElement;
@@ -75,13 +78,46 @@ const hostResumeBtn = document.getElementById("hostResumeBtn") as HTMLButtonElem
 const hostEndBtn = document.getElementById("hostEndBtn") as HTMLButtonElement;
 const hostHint = document.getElementById("hostHint")!;
 
+const greet = greeting(document.querySelector<HTMLElement>(".mascot")!);
+const rejoin = document.getElementById("rejoin")!;
+const tableCount = document.getElementById("tableCount")!;
+const tableToggle = document.getElementById("tableToggle")!;
+tableToggle.onclick = () => {
+  tableToggle.setAttribute("aria-expanded", String(tableToggle.getAttribute("aria-expanded") !== "true"));
+};
+
+function useManualCode() {
+  roomId = rejoinToken = playerId = hostToken = "";
+  linkedFromQr = false;
+  controllerArea.classList.add("hidden");
+  joinForm.classList.remove("hidden");
+  codeField.classList.remove("hidden");
+  roomLinked.classList.add("hidden");
+  joinHint.classList.remove("hidden");
+  joinBtn.disabled = false;
+  playerNameEl.textContent = "Not joined";
+  applySeatBadge(null);
+  connDot.className = "dot";
+  history.replaceState(null, "", location.pathname);
+  try {
+    localStorage.removeItem("tbrn_rejoin_token");
+    localStorage.removeItem("tbrn_room_id");
+  } catch { /* Storage is optional. */ }
+  codeInput.focus();
+}
+changeRoom.onclick = useManualCode;
+rejoin.onclick = () => location.reload();
+
 function connect() {
   ws = new WebSocket(wsUrl);
 
   ws.onopen = () => {
     // Green only once we actually hold a seat; the join screen stays neutral.
     connDot.className = playerId ? "dot on" : "dot";
-    if (rejoinToken && roomId) {
+    joinBtn.disabled = false;
+    joinHint.textContent = "The code is on the laptop screen.";
+    joinHint.classList.toggle("hidden", linkedFromQr);
+    if (rejoinToken && roomId && myPresence !== "left") {
       sendJoin(true);
     }
   };
@@ -92,16 +128,24 @@ function connect() {
   };
 
   ws.onclose = () => {
+    changeRoom.disabled = false;
     connDot.className = "dot off";
     statusEl.textContent = "Reconnecting…";
     coach.classList.remove("your-turn");
-    setTimeout(connect, 3000);
+    joinBtn.disabled = true;
+    joinHint.textContent = "Reconnecting…";
+    joinHint.classList.remove("hidden");
+    if (myPresence !== "left") setTimeout(connect, 3000);
   };
 }
 
 function handleMessage(msg: ServerMessage) {
   switch (msg.type) {
     case MESSAGE_TYPES.JOINED: {
+      changeRoom.disabled = false;
+      // An editable code can differ from the one in the link. Refresh should
+      // resume the stored seat by its internal room id, just like a manual join.
+      if (paramRoom && !linkedFromQr) history.replaceState(null, "", location.pathname);
       roomId = msg.roomId;
       playerId = msg.payload.playerId;
       rejoinToken = msg.payload.rejoinToken;
@@ -126,6 +170,7 @@ function handleMessage(msg: ServerMessage) {
         console.warn("[Controller] Could not persist rejoin token", e);
       }
       playerNameEl.textContent = seatName;
+      greet();
       applySeatBadge(me?.seat);
       connDot.className = "dot on";
       inGame = false;
@@ -151,6 +196,7 @@ function handleMessage(msg: ServerMessage) {
       roomPause = msg.payload.pause ?? null;
       hostGameId = msg.payload.gameId;
       hostConnected = connectedParticipants(msg.payload);
+      tableCount.textContent = `Room ${msg.payload.code} · ${hostConnected} player${hostConnected === 1 ? "" : "s"}`;
       if (msg.payload.status !== "playing") {
         document.getElementById("howTo")?.classList.add("hidden");
       }
@@ -163,6 +209,7 @@ function handleMessage(msg: ServerMessage) {
         gameName = "";
         gameLabel.textContent = "";
         controllerContainer.innerHTML = "";
+        tableToggle.setAttribute("aria-expanded", "false");
         idle.classList.remove("hidden");
         lastSignature = "";
         currentControllerType = "one-button";
@@ -182,11 +229,6 @@ function handleMessage(msg: ServerMessage) {
         gameName?: string;
         howTo?: string;
       };
-      const howToEl = document.getElementById("howTo");
-      if (howToEl && typeof payload.howTo === "string" && payload.howTo) {
-        howToEl.textContent = payload.howTo;
-        howToEl.classList.remove("hidden");
-      }
       const controller = payload.controller ?? {};
       // The server returns the room to the lobby before it sends the final
       // frame of a finished game. Do not re-enter the game view on that frame.
@@ -195,6 +237,11 @@ function handleMessage(msg: ServerMessage) {
         (payload.screen as { finished?: unknown }).finished === true;
       if (roomStatus === "lobby" && (controller.finished === true || screenFinished)) {
         break;
+      }
+      const howToEl = document.getElementById("howTo");
+      if (howToEl && typeof payload.howTo === "string" && payload.howTo) {
+        howToEl.textContent = payload.howTo;
+        howToEl.classList.remove("hidden");
       }
       // A game starts without a room-state broadcast; the first game frame is
       // what tells the host phone a game is now running.
@@ -274,6 +321,7 @@ function handleMessage(msg: ServerMessage) {
       break;
     }
     case MESSAGE_TYPES.ERROR: {
+      changeRoom.disabled = false;
       console.error("[Controller] Error:", msg.payload);
       const payload = msg.payload as { message?: string; code?: string };
       const code = payload.code ?? "Error";
@@ -294,14 +342,11 @@ function handleMessage(msg: ServerMessage) {
         reactionReadyAt = Date.now() + REACTION_COOLDOWN_MS;
         renderReactionBar();
       }
+      if (code === "ROOM_NOT_FOUND" || code === "INVALID_TOKEN") useManualCode();
       if (!playerId) {
         joinBtn.disabled = false;
         joinError.textContent = friendly;
         joinError.classList.add("error");
-        if (code === "ROOM_NOT_FOUND") {
-          roomId = "";
-          codeInput.focus();
-        }
       }
       break;
     }
@@ -346,11 +391,12 @@ function renderSeatState(playing: boolean): void {
   const left = myPresence === "left";
   const spectating = !left && mySpectator && playing;
 
+  rejoin.classList.toggle("hidden", !left);
   if (left) {
     idle.classList.add("hidden");
     controllerContainer.classList.add("hidden");
     sessionCard.classList.add("hidden");
-    showTableNote("You left the table", "Your score stays on the board. Rejoin from the laptop to play again.");
+    showTableNote("You left the table", "Your score stays on the board.");
   } else if (spectating) {
     idle.classList.add("hidden");
     controllerContainer.classList.add("hidden");
@@ -532,6 +578,7 @@ function renderReactionBar(): void {
 
 leaveBtn.addEventListener("click", () => {
   if (!playerId || !ws || ws.readyState !== WebSocket.OPEN) return;
+  if (!confirm("Leave this table?")) return;
   const msg: ClientMessage = {
     type: MESSAGE_TYPES.LEAVE,
     roomId,
@@ -546,6 +593,11 @@ leaveBtn.addEventListener("click", () => {
 
 /** Royal Rumble card: the between-games slot or the final standings. */
 function renderSessionCard(): void {
+  if (myPresence === "left") {
+    sessionCard.classList.add("hidden");
+    idle.classList.add("hidden");
+    return;
+  }
   const payload = sessionPayload;
   if (!payload?.session || inGame || payload.session.status === "playing") {
     sessionCard.classList.add("hidden");
@@ -667,10 +719,9 @@ function statusFrom(controller: Record<string, unknown>): string {
   return "Waiting for the host to start…";
 }
 
-function resolveRoom(): string {
-  if (roomId) return roomId;
-  const code = codeInput.value.trim().toUpperCase();
-  if (!/^[A-Z0-9]{5}$/.test(code)) {
+function resolveRoom(rejoin: boolean): string {
+  const code = joinTarget(roomId, codeInput.value, rejoin || linkedFromQr);
+  if (!code) {
     joinError.textContent = "Enter the 5-character room code from the laptop.";
     joinError.classList.add("error");
     codeInput.focus();
@@ -681,11 +732,11 @@ function resolveRoom(): string {
 }
 
 function sendJoin(rejoin = false) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (ws?.readyState !== WebSocket.OPEN || (joinBtn.disabled && !rejoin)) return;
   joinError.textContent = "";
   joinError.classList.remove("error");
 
-  const target = resolveRoom();
+  const target = resolveRoom(rejoin);
   if (!target) return;
 
   const name = nameInput.value.trim();
@@ -708,6 +759,7 @@ function sendJoin(rejoin = false) {
   }
 
   joinBtn.disabled = true;
+  changeRoom.disabled = true;
   const msg: ClientMessage = {
     type: MESSAGE_TYPES.JOIN,
     roomId,
@@ -721,7 +773,7 @@ function sendJoin(rejoin = false) {
 }
 
 function sendInput(input: unknown) {
-  if (!playerId) return;
+  if (!playerId || ws.readyState !== WebSocket.OPEN || myPresence === "left") return;
   const msg: ClientMessage = {
     type: MESSAGE_TYPES.INPUT,
     roomId,
@@ -749,33 +801,28 @@ codeInput.addEventListener("keydown", (e) => {
 
 // Room id from the QR link wins; otherwise fall back to the last room so a
 // refresh rejoins the same game.
+const paramRoom = new URLSearchParams(location.search).get("room");
 let linkedFromQr = false;
+let storedRoom: string | null = null;
+let storedToken: string | null = null;
 try {
-  const paramRoom = new URLSearchParams(location.search).get("room");
-  const storedToken = localStorage.getItem("tbrn_rejoin_token");
-  const storedRoom = localStorage.getItem("tbrn_room_id");
-  const storedName = localStorage.getItem("tbrn_player_name");
-  if (storedName) nameInput.value = storedName;
-
-  if (paramRoom) {
-    roomId = paramRoom;
-    // A refresh on the same QR link should rejoin the existing seat, not
-    // create a duplicate player.
-    if (storedToken && storedRoom === paramRoom) rejoinToken = storedToken;
-    if (/^[A-Z0-9]{5}$/.test(paramRoom)) {
-      codeInput.value = paramRoom;
-    } else {
-      linkedFromQr = true;
-      codeField.classList.add("hidden");
-      roomLinked.classList.remove("hidden");
-      joinHint.classList.add("hidden");
-    }
-  } else if (storedToken && storedRoom) {
-    rejoinToken = storedToken;
-    roomId = storedRoom;
+  storedToken = localStorage.getItem("tbrn_rejoin_token");
+  storedRoom = localStorage.getItem("tbrn_room_id");
+  nameInput.value = localStorage.getItem("tbrn_player_name") ?? "";
+} catch { /* QR links still work when storage is blocked. */ }
+if (paramRoom) {
+  roomId = paramRoom;
+  if (storedToken && storedRoom === paramRoom) rejoinToken = storedToken;
+  if (/^[A-Z0-9]{5}$/i.test(paramRoom)) codeInput.value = paramRoom.toUpperCase();
+  else {
+    linkedFromQr = true;
+    codeField.classList.add("hidden");
+    roomLinked.classList.remove("hidden");
+    joinHint.classList.add("hidden");
   }
-} catch {
-  /* storage unavailable */
+} else if (storedToken && storedRoom) {
+  rejoinToken = storedToken;
+  roomId = storedRoom;
 }
 
 setupReactions();
@@ -787,4 +834,5 @@ if (!roomId) {
   nameInput.focus();
 }
 
+joinBtn.disabled = true;
 connect();

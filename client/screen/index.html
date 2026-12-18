@@ -34,20 +34,19 @@
       font-weight: 700; font-style: normal; font-display: swap;
     }
     :root {
-      --ink: #07050F;
-      --color-bg0: #0B0820;
-      --color-bg1: #140F33;
-      --color-surface: #1B1545;
-      --color-surface-hi: #2A1F6B;
-      --color-border: rgba(255,255,255,0.08);
-      --color-text: #F5F3FF;
-      --color-text-muted: #A29BCF;
-      --color-magenta: #FF2E97;
-      --color-cyan: #00E5FF;
-      --color-violet: #8B5CF6;
-      --color-amber: #FFB347;
-      --color-success: #3DFFA2;
-      --color-danger: #FF4D6D;
+      --color-bg0: var(--ink);
+      --color-bg1: var(--paper);
+      --color-surface: var(--paper);
+      --color-surface-hi: #282a40;
+      --color-border: var(--line);
+      --color-text: var(--white);
+      --color-text-muted: var(--soft);
+      --color-magenta: var(--pink);
+      --color-cyan: var(--focus);
+      --color-violet: #ae91ff;
+      --color-amber: #ffd681;
+      --color-success: var(--mint);
+      --color-danger: #ff8091;
       --font-display: "Space Grotesk", sans-serif;
       --font-body: "Inter", sans-serif;
       --font-title: "Orbitron", sans-serif;
@@ -65,27 +64,6 @@
       flex-direction: column;
       position: relative;
     }
-    /* One glow, one grid. Everything else stays quiet. */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: -20% 40% 40% -20%;
-      background: radial-gradient(circle at 30% 35%, rgba(255,46,151,0.20), transparent 62%);
-      pointer-events: none;
-      z-index: 0;
-    }
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px);
-      background-size: 64px 64px;
-      mask-image: linear-gradient(to bottom, black, transparent 88%);
-      pointer-events: none;
-      z-index: 0;
-    }
     .topbar {
       flex: 0 0 auto;
       height: clamp(54px, 3.9vw, 66px);
@@ -97,128 +75,12 @@
       position: relative;
       z-index: 1;
     }
-    .wordmark {
-      font-family: var(--font-title);
-      font-size: clamp(13px, 0.95vw, 18px);
-      letter-spacing: 0.18em;
-      color: var(--color-text);
-      display: flex;
-      gap: 8px;
-      align-items: baseline;
-    }
-    .wordmark b { color: var(--color-magenta); font-weight: 700; }
-    .live {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: clamp(11px, 0.8vw, 15px);
-      letter-spacing: 0.02em;
-      color: var(--color-text-muted);
-    }
-    .live .dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--color-success);
-      box-shadow: 0 0 10px var(--color-success);
-      animation: pulse 2.6s ease-in-out infinite;
-    }
     main {
       flex: 1;
       min-height: 0;
       position: relative;
       z-index: 1;
       display: flex;
-    }
-    .lobby {
-      flex: 1;
-      min-height: 0;
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-    /* Fixed 16:9 design stage, scaled to fit — the same trick as the game
-       canvas, so the composition survives 720p and a TV. */
-    .lobby-stage {
-      flex: 0 0 auto;
-      width: 1280px;
-      height: 666px;
-      padding: 22px 28px 24px;
-      display: grid;
-      grid-template-columns: 356px minmax(0, 1fr);
-      gap: 34px;
-      transform-origin: center center;
-    }
-    .join {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      padding-left: 18px;
-      border-left: 3px solid var(--color-magenta);
-      animation: rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    .join-kicker {
-      font-size: 12px;
-      color: var(--color-text-muted);
-      letter-spacing: 0.01em;
-    }
-    .room-code {
-      font-family: var(--font-title);
-      font-size: clamp(44px, 5.4vw, 76px);
-      line-height: 1;
-      letter-spacing: 0.05em;
-      color: var(--color-text);
-      text-shadow: 0 0 26px rgba(255, 46, 151, 0.5);
-      margin: 8px 0 16px;
-    }
-    .ticket {
-      width: min(100%, 238px);
-      background: #F5F3FF;
-      color: #0B0820;
-      border-radius: 12px;
-      padding: 12px;
-      position: relative;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-    }
-    .ticket::before {
-      content: "";
-      position: absolute;
-      inset: 6px 6px 42px 6px;
-      border: 1px dashed rgba(11, 8, 32, 0.28);
-      border-radius: 8px;
-      pointer-events: none;
-    }
-    .ticket img {
-      width: 100%;
-      aspect-ratio: 1;
-      display: block;
-      border-radius: 4px;
-    }
-    .ticket .url {
-      font-family: var(--font-body);
-      font-size: 11.5px;
-      line-height: 1.45;
-      color: #3A2E63;
-      word-break: break-all;
-      margin-top: 9px;
-      text-align: center;
-    }
-    .scan-note {
-      margin-top: 9px;
-      font-size: 12px;
-      color: var(--color-text-muted);
-    }
-    .scan-note b { color: var(--color-text); font-weight: 600; }
-    .roster {
-      margin-top: auto;
-      padding-top: 18px;
-    }
-    .roster h2 {
-      font-family: var(--font-display);
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--color-text-muted);
-      margin-bottom: 9px;
     }
     .seats {
       display: grid;
@@ -330,34 +192,6 @@
         100% { opacity: 0; }
       }
     }
-    .seat.empty {
-      border: 1px dashed rgba(255, 255, 255, 0.11);
-      color: rgba(162, 155, 207, 0.55);
-    }
-    .seat.empty .swatch {
-      background: transparent;
-      border: 1px dashed rgba(255, 255, 255, 0.16);
-      color: rgba(162, 155, 207, 0.6);
-      font-weight: 500;
-    }
-    .shelf {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
-    .shelf-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-    .shelf-head h2 {
-      font-family: var(--font-display);
-      font-size: 21px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .shelf-head .count { font-size: 12px; color: var(--color-text-muted); }
     .topbar-right { display: flex; align-items: center; gap: 14px; position: relative; }
     .gear-btn {
       width: 32px; height: 32px;
@@ -441,7 +275,7 @@
     }
     .switch:checked::before { transform: translateX(20px); background: var(--ink); }
     .switch:disabled { opacity: 0.4; cursor: not-allowed; }
-    .setting-note { font-size: 11px; line-height: 1.45; color: var(--color-text-muted); }
+    .setting-note { font-size: 13px; line-height: 1.45; color: var(--color-text-muted); }
     /* Lift the whole bar while its panel is open: `main` is a later sibling at
        the same z-index, so without this the lobby would paint over the panel. */
     body.settings-open .topbar { z-index: 45; }
@@ -458,19 +292,6 @@
       cursor: pointer;
     }
     .top-action.confirm { background: var(--color-danger); color: var(--ink); }
-    .shelf-tools { display: flex; align-items: center; gap: 12px; }
-    .rumble-btn {
-      height: 30px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 46, 151, 0.45);
-      background: rgba(255, 46, 151, 0.08);
-      color: var(--color-magenta);
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 11px;
-      cursor: pointer;
-    }
     .rumble-setup {
       margin: 8px 0 10px;
       padding: 14px 16px;
@@ -705,85 +526,6 @@
     .award .t { display: block; font-family: var(--font-display); font-weight: 700; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-magenta); }
     .award .p { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
     .award .d { display: block; font-size: 11px; color: var(--color-text-muted); }
-    .picker {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-auto-rows: min-content;
-      align-content: safe center;
-      column-gap: 26px;
-      row-gap: 2px;
-      padding-right: 6px;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255, 46, 151, 0.35) transparent;
-    }
-    .picker::-webkit-scrollbar { width: 6px; }
-    .picker::-webkit-scrollbar-thumb { background: rgba(255, 46, 151, 0.35); border-radius: 3px; }
-    .game-tile {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 3px 10px;
-      align-items: center;
-      text-align: left;
-      background: transparent;
-      border: 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-      border-left: 3px solid transparent;
-      padding: 8px 8px 8px 11px;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-      transition: background 120ms ease, border-color 120ms ease;
-    }
-    .game-tile:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.035);
-      border-left-color: rgba(255, 46, 151, 0.38);
-    }
-    .game-tile:focus-visible {
-      outline: 2px solid var(--color-cyan);
-      outline-offset: -2px;
-    }
-    .game-tile.selected {
-      background: rgba(27, 21, 69, 0.9);
-      border-left-color: var(--color-magenta);
-    }
-    .game-tile:disabled { opacity: 0.34; cursor: not-allowed; }
-    .game-tile .name {
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 18px;
-      line-height: 1.18;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .game-tile .meta {
-      font-size: 12px;
-      color: var(--color-text-muted);
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .game-tile.selected .meta { color: var(--color-magenta); }
-    .game-tile .desc {
-      grid-column: 1 / -1;
-      font-size: 14px;
-      line-height: 1.35;
-      color: var(--color-text-muted);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .dots { display: inline-flex; gap: 3px; }
-    .dots i {
-      width: 5px; height: 5px; border-radius: 50%;
-      background: rgba(255, 255, 255, 0.2);
-    }
-    .dots i.on { background: var(--color-magenta); }
     .launch {
       flex: 0 0 auto;
       margin-top: 12px;
@@ -793,21 +535,11 @@
       align-items: center;
       gap: 16px;
     }
-    .launch .sel { min-width: 0; }
     .launch .k {
       display: block;
       font-size: 10px;
       color: var(--color-text-muted);
       margin-bottom: 2px;
-    }
-    .launch .v {
-      display: block;
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 18px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
     #startGameBtn {
       margin-left: auto;
@@ -845,23 +577,6 @@
     @keyframes rise {
       from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: none; }
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
-    @media (max-width: 1080px) {
-      .picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 780px) {
-      body { overflow: auto; }
-      .ticket { width: 190px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .join { animation: none; }
-      .live .dot { animation: none; }
-      .game-tile, #startGameBtn { transition: none; }
-      .switch, .switch::before { transition: none; }
     }
     .stack-field { display: flex; align-items: center; gap: 8px; }
     .stack-field.hidden { display: none; }
@@ -960,7 +675,7 @@
       padding: clamp(26px, 3.4vw, 44px) clamp(24px, 3.4vw, 48px);
       border-radius: var(--radius-card);
       border: 1px solid rgba(255, 46, 151, 0.35);
-      background: linear-gradient(160deg, rgba(37, 28, 90, 0.97), rgba(27, 21, 69, 0.95));
+      background: var(--paper);
       box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
       text-align: center;
       display: flex;
@@ -1175,13 +890,17 @@
       .interlude-card { animation: none; }
     }
   </style>
+  <link rel="stylesheet" href="/assets/arcade.css">
+  <link rel="stylesheet" href="/screen/lobby.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="wordmark"><span>TBRN</span><b>GAMES</b></div>
+    <div class="logo"><i class="mascot" aria-hidden="true"></i><span>TBRN</span><b>GAMES</b></div>
     <div class="topbar-right">
       <button class="top-action hidden" id="endGameBtn" type="button">End game</button>
-      <div class="live"><span class="dot"></span><span><span id="playerCount">0</span> phones at the table</span></div>
+      <div id="live" role="status">Connecting…</div>
+      <button class="gear-btn" id="mute" aria-label="Sound effects" title="Sound effects"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#volume"/></svg></button>
+      <button class="gear-btn" id="fullscreen" aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#fullscreen"/></svg></button>
       <button
         class="gear-btn"
         id="settingsBtn"
@@ -1191,7 +910,7 @@
         aria-expanded="false"
         aria-controls="settingsPanel"
         title="TV settings"
-      >&#9881;</button>
+      ><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#settings"/></svg></button>
       <div class="settings-panel hidden" id="settingsPanel" role="dialog" aria-labelledby="settingsTitle">
         <div class="settings-head">
           <h2 id="settingsTitle">TV settings</h2>
@@ -1206,40 +925,57 @@
           <input class="switch" id="speechToggle" type="checkbox" aria-describedby="speechNote" />
         </label>
         <p class="setting-note hidden" id="speechNote">This browser has no speech synthesis, so spoken announcements stay off.</p>
+        <label id="networkRow" class="hidden">Phone network
+          <select id="network"></select>
+        </label>
         <p class="setting-note">Both are optional. The game is fully playable without sound or speech.</p>
       </div>
     </div>
   </header>
+  <div id="notice" role="status"></div>
   <main>
     <section class="lobby" id="lobby">
       <div class="lobby-stage" id="lobbyStage">
         <aside class="join">
-        <p class="join-kicker">Join the room</p>
-        <div class="room-code" id="roomCode">----</div>
-        <div class="ticket">
-          <img id="qrCode" src="" alt="QR code to join the room" class="hidden">
-          <p class="url" id="urlFallback">Waiting for the room…</p>
-        </div>
-        <p class="scan-note">Scan with your phone, or open the address above.</p>
-
-        <div class="roster">
-          <h2>At the table</h2>
-          <div class="seats" id="playersList"></div>
+          <div class="ticket">
+            <h2>Scan to join</h2>
+            <p>Use your phone on the same Wi-Fi</p>
+            <img id="qrCode" alt="QR code to join the room" class="hidden">
+            <div class="room-label">Room code</div>
+            <div class="room-code" id="roomCode">—</div>
+            <button id="copyLink" aria-label="Copy invite link" title="Copy invite link" disabled>
+              <span id="urlFallback">Finding your network…</span>
+              <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#copy"/></svg>
+            </button>
+          </div>
+          <div class="roster">
+            <h2>Players <span><span id="playerCount">0</span> / 8</span></h2>
+            <div id="waiting"><img src="/assets/covers/crab.webp" alt=""><p>Waiting for players…</p></div>
+            <div class="seats" id="playersList"></div>
         </div>
       </aside>
 
       <section class="shelf">
         <div class="shelf-head" id="shelfHead">
-          <h2>Pick a game</h2>
-          <div class="shelf-tools">
-            <button class="rumble-btn" id="rumbleBtn" type="button">Royal Rumble</button>
-            <span class="count" id="gameCount">Loading games…</span>
+          <div class="tools">
+            <h1>Pick a game</h1>
+            <button id="shuffle" title="Pick a random playable game"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#shuffle"/></svg>Surprise me</button>
+            <button id="rumbleBtn"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#crown"/></svg>Royal Rumble</button>
+          </div>
+          <div class="filters">
+            <button data-mode="all" aria-pressed="true">All games <span id="gameCount" aria-live="polite"></span></button>
+            <button data-mode="ready" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#play"/></svg>Playable</button>
+            <button data-mode="favorites" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#heart"/></svg>Favorites</button>
+            <select id="kind" aria-label="Category"><option value="">All categories</option></select>
+            <label class="search"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg><input type="search" id="search" placeholder="Search games" aria-label="Search games"></label>
           </div>
         </div>
 
-        <div class="rumble-setup hidden" id="rumbleSetup">
-          <p class="session-label">Pick a playlist</p>
-          <div class="preset-grid" id="rumblePresets"></div>
+        <dialog class="rumble-setup" id="rumbleSetup" aria-labelledby="rumbleHeading">
+          <img class="rumble-art" alt="" src="/assets/covers/rumble.webp">
+          <h2 id="rumbleHeading">Royal Rumble</h2>
+          <p>Pick a playlist and compete for the highest total score.</p>
+          <div class="preset-grid" id="rumblePresets" role="radiogroup" aria-label="Playlist"></div>
           <label class="setup-row setup-check">
             <span>Last game double points</span>
             <input class="switch" id="rumbleDouble" type="checkbox" checked>
@@ -1249,7 +985,7 @@
             <button class="primary" id="rumbleStart" type="button">Start rumble</button>
           </div>
           <p class="hint" id="rumbleError" role="alert"></p>
-        </div>
+        </dialog>
 
         <div class="session hidden" id="sessionPanel">
           <div class="session-head">
@@ -1304,6 +1040,13 @@
         </div>
 
         <div class="picker" id="gamePicker"></div>
+        <dialog id="preview" aria-labelledby="selectedGame">
+          <button class="gear-btn" id="back" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#x"/></svg></button>
+          <img id="cover" alt="">
+          <div class="preview-body">
+          <h2 id="selectedGame"></h2>
+          <p id="details"></p>
+          <p id="description"></p>
         <section class="guess-settings hidden" id="guessSettings" aria-labelledby="guessSettingsTitle">
           <p class="guess-title" id="guessSettingsTitle">Guess the Imposter options</p>
           <div class="guess-grid">
@@ -1394,22 +1137,21 @@
           <p class="guess-notes" id="guessNotes" role="status"></p>
         </section>
         <div class="launch" id="launchBar">
-          <div class="sel">
-            <span class="k">Selected</span>
-            <span class="v" id="selectedGame">No game picked</span>
-          </div>
-          <label class="stack-field hidden" id="stackField">
-            <span class="k">Stack</span>
+          <div class="stack-field hidden" id="stackField">
+            <label class="k" for="stackInput">Stack</label>
             <input id="stackInput" type="number" min="100" max="100000" step="100" value="1000" />
-            <span class="k">Hands</span>
+            <label class="k" for="handsInput">Hands</label>
             <input id="handsInput" type="number" min="1" max="50" step="1" value="12" />
-          </label>
+          </div>
           <label class="stack-field hidden" id="quizField">
             <span class="k">Fast mode</span>
             <input class="switch" id="quizFastInput" type="checkbox" />
           </label>
           <button id="startGameBtn" type="button" disabled>Pick a game</button>
         </div>
+          <p role="alert" id="launchError"></p>
+          </div>
+        </dialog>
       </section>
       </div>
     </section>

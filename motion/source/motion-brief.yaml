@@ -1,0 +1,14 @@
+concept_contract: source/concept-contract.yaml
+parameter_space: discrete
+media_access: random
+gesture_policy: {while_active: coalesce, boundary: clamp}
+storyboard: [rest, lift, cheer, rest]
+keyframes: [0, 2, 5, 11]
+rest_state: 0
+loop: none
+anchor: fixed-body
+frame_policy: native
+target_fps: 16
+pixel_dimensions: 96x80
+quality_target: Pixel nearest-neighbor at 2x and 4x, under 4 KiB
+reduced_motion: Static rest frame

@@ -2,6 +2,10 @@
 
 Party games for a room full of phones. One laptop runs the server and the shared screen. Everyone else joins from their browser over Wi-Fi. No app to install, no accounts, no cloud.
 
+[What changed](CHANGES.md) · [Phone preview](CONTROLLER.webp) · [Artwork credits](CREDITS.md)
+
+![TBRN Games host library with an example room](PREVIEW.webp)
+
 ## What you need
 
 - A laptop with [Node.js 26 or newer](https://nodejs.org/)
@@ -29,7 +33,9 @@ Open `http://localhost:3000` on the laptop. The screen shows a QR code. Players 
 - **Trivia and party:** Quiz, Percentile, Mind Meld, Most Likely To, Blather Round, Slide Roulette
 - **Skill and cards:** Darts, Slingshot Arena, Tap Race, Texas Hold'em
 
-Rooms hold up to 8 players. Each game has its own player range; the lobby greys out a game that does not fit the current table and says why. Rules for every game live in `GAMES.md`.
+Rooms hold up to eight players. Browse the library or filter by category, title, favorites and current player count. **Surprise me** picks a playable game from your results. Open its preview to see the rules and any settings, then start when everyone is ready. See [the game guide](GAMES.md) for details.
+
+If the QR points to the wrong network, select the phone network in TV settings. Click the address beneath the room code to copy the full invite. The preview above uses a sample room. Scan the code on your live screen.
 
 ## Royal Rumble
 

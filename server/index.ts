@@ -742,6 +742,8 @@ function serveStatic(pathname: string, res: ServerResponse): boolean {
       mime = "application/json; charset=utf-8";
     } else if (ext === "svg") {
       mime = "image/svg+xml";
+    } else if (ext === "webp" || ext === "png") {
+      mime = `image/${ext}`;
     } else if (ext === "woff2") {
       mime = "font/woff2";
     } else if (ext === "woff") {

@@ -1,0 +1,14 @@
+subject_count: 1
+subjects:
+  - identity: Coral pixel crab with white eyes, two pincers and a smiling mouth
+style: Original pixel art for TBRN Games
+motion_intent: Greet a new player by lifting both claws and smiling
+background_owner: page
+driver: state
+input_semantics: event
+time_control: segment-play
+navigation: none
+clip_continuity: independent
+continuity: [fixed feet, matched eyes, two claws]
+aspect_ratio: custom
+destination: 48 by 40 CSS pixels in the TV and phone wordmark

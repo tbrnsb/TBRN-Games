@@ -6,7 +6,7 @@
   <meta name="description" content="TBRN-Games — Phone Controller">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#07050F">
+  <meta name="theme-color" content="#0e0f17">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <title>TBRN-Games Controller</title>
   <style>
@@ -37,18 +37,17 @@
       font-weight: 700; font-style: normal; font-display: swap;
     }
     :root {
-      --ink: #07050F;
-      --bg: #0B0820;
-      --surface: #1B1545;
-      --surface-hi: #251C5A;
-      --border: rgba(255,255,255,0.09);
-      --text: #F5F3FF;
-      --muted: #A29BCF;
-      --magenta: #FF2E97;
-      --cyan: #00E5FF;
-      --amber: #FFB347;
-      --success: #3DFFA2;
-      --danger: #FF4D6D;
+      --bg: var(--ink);
+      --surface: var(--paper);
+      --surface-hi: #2e3047;
+      --border: var(--line);
+      --text: var(--white);
+      --muted: var(--soft);
+      --magenta: var(--pink);
+      --cyan: var(--focus);
+      --amber: #ffd681;
+      --success: var(--mint);
+      --danger: #ff8091;
       --display: "Space Grotesk", sans-serif;
       --body: "Inter", sans-serif;
       --title: "Orbitron", sans-serif;
@@ -71,26 +70,6 @@
         env(safe-area-inset-bottom, 0)
         env(safe-area-inset-left, 0);
     }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(120% 90% at 25% 15%, rgba(255,46,151,0.20), transparent 68%);
-      pointer-events: none;
-      z-index: 0;
-    }
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 44px 44px;
-      mask-image: linear-gradient(to bottom, transparent, black 70%);
-      pointer-events: none;
-      z-index: 0;
-    }
     .appbar {
       flex: 0 0 auto;
       height: 52px;
@@ -102,15 +81,6 @@
       position: relative;
       z-index: 1;
     }
-    .brand {
-      font-family: var(--title);
-      font-size: 11px;
-      letter-spacing: 0.18em;
-      display: flex;
-      gap: 6px;
-      align-items: baseline;
-    }
-    .brand b { color: var(--magenta); font-weight: 700; }
     .who {
       display: inline-flex;
       align-items: center;
@@ -140,11 +110,9 @@
     }
     .dot.on {
       background: var(--success);
-      box-shadow: 0 0 10px var(--success);
     }
     .dot.off {
       background: var(--danger);
-      box-shadow: 0 0 10px var(--danger);
     }
     main {
       flex: 1;
@@ -161,18 +129,15 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 14px;
+      justify-content: safe center;
+      gap: 18px;
       width: 100%;
-      max-width: 380px;
+      max-width: 440px;
       margin: 0 auto;
       padding: 20px 20px 28px;
-      border-left: 3px solid var(--magenta);
+
     }
-    .kick {
-      font-size: 12px;
-      color: var(--muted);
-    }
+
     .code-field { display: flex; flex-direction: column; gap: 6px; }
     .code-field label,
     .name-field span {
@@ -278,7 +243,6 @@
     }
     .coach.your-turn .dot {
       background: var(--magenta);
-      box-shadow: 0 0 10px var(--magenta);
       animation: breathe 1.6s ease-in-out infinite;
     }
     /* ---- Host controls (first phone) ---- */
@@ -339,31 +303,6 @@
       text-align: center;
       padding: 18px;
       min-height: 0;
-    }
-    .idle-mark {
-      width: 82px;
-      height: 82px;
-      border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.12);
-      display: grid;
-      place-items: center;
-      position: relative;
-      margin-bottom: 8px;
-    }
-    .idle-mark::before {
-      content: "";
-      position: absolute;
-      inset: -9px;
-      border-radius: 50%;
-      border: 1px solid rgba(255,46,151,0.30);
-      animation: breathe 2.8s ease-in-out infinite;
-    }
-    .idle-mark span {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: var(--magenta);
-      box-shadow: 0 0 18px var(--magenta);
     }
     .idle-title {
       font-family: var(--display);
@@ -541,7 +480,7 @@
       padding: 8px 10px;
       border-radius: 9px;
       background: rgba(255,255,255,0.04);
-      border-left: 3px solid var(--magenta);
+
     }
     .trophy-row .t {
       display: block;
@@ -579,9 +518,7 @@
       aspect-ratio: 1;
       border-radius: 50%;
       border: 2px solid rgba(255,255,255,0.18);
-      background:
-        radial-gradient(circle at 35% 30%, #FF6FB6, transparent 55%),
-        var(--magenta);
+      background: var(--magenta);
       color: var(--ink);
       font-family: var(--display);
       font-weight: 700;
@@ -1007,7 +944,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .coach.your-turn .dot { animation: none; }
-      .idle-mark::before { animation: none; }
+
       .primary, .btn-one, .btn-lr, .choice-btn, .card, .dpad-btn { transition: none; }
     }
     /* --- motion + value layouts (slider, pad, aim, race, board, numpad, canvas, chat) --- */
@@ -1287,23 +1224,26 @@
       .raise-amount { flex: 1; }
     }
   </style>
+  <link rel="stylesheet" href="/assets/arcade.css">
+  <link rel="stylesheet" href="/controller/phone.css">
 </head>
 <body>
   <header class="appbar">
-    <div class="brand"><span>TBRN</span><b>GAMES</b></div>
+    <div class="logo"><i class="mascot" aria-hidden="true"></i><span>TBRN</span><b>GAMES</b></div>
     <div class="who"><span class="dot" id="connDot"></span><span class="seat-badge hidden" id="seatBadge" aria-hidden="true"></span><span id="playerName">Not joined</span></div>
   </header>
   <main>
     <section class="join" id="joinForm">
-      <p class="kick">Join the room</p>
+      <img class="join-art" alt="" src="/assets/covers/controller.webp">
+      <h1>Join the room</h1>
       <div class="code-field" id="codeField">
         <label for="codeInput">Room code</label>
         <input class="code-input" id="codeInput" placeholder="ABC12" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
       </div>
-      <div class="linked hidden" id="roomLinked"><span class="dot on"></span>Room linked from the QR code</div>
+      <div class="linked hidden" id="roomLinked"><span class="dot on"></span>Room linked <button id="changeRoom">Change room</button></div>
       <label class="name-field">
         <span>Your name</span>
-        <input id="nameInput" placeholder="Your name" maxlength="12" autocomplete="off" autocapitalize="words">
+        <input id="nameInput" placeholder="Enter a nickname" maxlength="12" autocomplete="off" autocapitalize="words">
       </label>
       <button class="primary" id="joinBtn">Join room</button>
       <p class="hint" id="joinError" role="alert"></p>
@@ -1329,14 +1269,19 @@
       </div>
       <section class="session-card hidden" id="sessionCard" aria-live="polite"></section>
       <div class="idle" id="idle">
-        <div class="idle-mark"><span></span></div>
-        <p class="idle-title">You're at the table</p>
-        <p class="idle-copy">Keep this tab open. The host picks a game on the laptop.</p>
+        <img class="idle-art" src="/assets/covers/crab.webp" alt="">
+        <p class="idle-title">You’re in!</p>
+        <p id="tableCount"></p>
+        <p class="idle-copy">Keep this tab open. Your controls will appear when the game starts.</p>
       </div>
       <div id="controllerContainer"></div>
+      <button id="tableToggle" type="button" aria-expanded="false" aria-controls="tableTools">Reactions &amp; table</button>
+      <div id="tableTools">
       <div class="reaction-bar hidden" id="reactionBar" aria-label="Send a reaction"></div>
       <p class="reaction-hint hidden" id="reactionHint"></p>
+      <button id="rejoin" class="primary hidden">Rejoin table</button>
       <button class="leave-btn hidden" id="leaveBtn" type="button">Leave table</button>
+      </div>
     </section>
   </main>
   <script type="module" src="/controller/main.ts"></script>

@@ -1,0 +1,61 @@
+.appbar { height: 60px; }
+.logo { font-size: 14px; }
+#playerName { text-overflow: ellipsis; overflow: hidden; }
+.who { max-width: 45%; }
+.join-art, .idle-art {
+  display: block;
+  width: 100%;
+  height: clamp(125px, 22dvh, 216px);
+  object-fit: cover;
+  border-radius: 18px;
+}
+h1 { font: 700 34px/1.1 var(--display); letter-spacing: -.035em; margin: 6px 0; }
+.code-field label, .name-field span { color: var(--text); font-size: 14px; font-weight: 600; }
+.code-field, .name-field { gap: 9px; }
+.code-input::placeholder, .name-field input::placeholder { color: #989cb6; }
+#changeRoom {
+  margin-left: auto;
+  color: var(--white);
+  font: 600 13px var(--body);
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hint { text-align: center; font-size: 14px; }
+#joinError:empty, #gameLabel:empty, #joinError:not(:empty) + #joinHint { display: none; }
+.coach, .session-card { background: var(--paper); }
+.play { overflow: auto; }
+.idle { min-height: min-content; padding: 0; }
+.idle-art { object-position: 50% 42%; margin-bottom: 14px; }
+.idle-title { font-size: 28px; }
+#tableCount { font: 700 16px var(--display); color: var(--mint); }
+.idle-copy, .coach { font-size: 14px; }
+.reaction-hint, .leave-btn { font-size: 13px; }
+.reaction-btn { background: var(--paper); }
+#rejoin { flex-shrink: 0; }
+@media (max-height: 640px) {
+  .join { gap: 12px; }
+  .join-art, .idle-art { height: 96px; }
+}
+@media (max-height: 490px) {
+  .join-art, .idle-art { display: none; }
+}
+/* Fold the social controls only while a phone has a playable layout. */
+#tableTools { display: flex; flex-direction: column; gap: 12px; flex: none; }
+#tableToggle {
+  display: none;
+  flex: none;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--white);
+  font: 700 15px var(--display);
+}
+#tableToggle::after { content: ""; display: inline-block; margin-left: 12px; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-3px); }
+#tableToggle[aria-expanded=true]::after { transform: rotate(225deg); }
+#controllerContainer:not(:empty, .hidden) { min-height: 160px; }
+#controllerContainer:not(:empty, .hidden) + #tableToggle { display: block; }
+#controllerContainer:not(:empty, .hidden) + #tableToggle[aria-expanded=false] + #tableTools { display: none; }
